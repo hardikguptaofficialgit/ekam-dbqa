@@ -1,0 +1,21 @@
+# Render blueprint. Free web service, no card.
+# The model key is set in the dashboard, never in this file.
+services:
+  - type: web
+    name: ekam-dbqa
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: LLM_PROVIDER
+        value: groq
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: DEFAULT_DB_URL
+        sync: false
+      - key: LOG_LEVEL
+        value: info

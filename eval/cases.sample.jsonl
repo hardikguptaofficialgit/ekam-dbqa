@@ -1,0 +1,8 @@
+{"id":"count_products","question":"How many products do you sell?","expected_sql":"SELECT COUNT(*) FROM products","kind":"count"}
+{"id":"cheapest","question":"What is the cheapest product?","expected_sql":"SELECT name FROM products ORDER BY price ASC LIMIT 1","kind":"scalar"}
+{"id":"out_of_stock","question":"Which products are out of stock?","expected_sql":"SELECT name FROM products WHERE stock_quantity = 0","kind":"list"}
+{"id":"orders_2026_12","question":"How many orders were placed in December 2026?","expected_sql":"SELECT COUNT(*) FROM orders WHERE order_date LIKE '2026-12%'","kind":"count"}
+{"id":"total_revenue","question":"What is the total order value across all orders?","expected_sql":"SELECT SUM(total_amount) FROM orders","kind":"number"}
+{"id":"top_customer","question":"Which customer has placed the most orders?","expected_sql":"SELECT c.name FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY c.name ORDER BY COUNT(*) DESC LIMIT 1","kind":"scalar"}
+{"id":"low_stock","question":"Which products have fewer than 10 units left?","expected_sql":"SELECT name FROM products WHERE stock_quantity < 10","kind":"list"}
+{"id":"open_tickets","question":"How many support tickets are still open?","expected_sql":"SELECT COUNT(*) FROM support_tickets WHERE status = 'open'","kind":"count"}

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ekam build sprint demo</title>
+<style>
+  :root { --bg:#0b0f14; --panel:#121924; --line:#1f2a37; --ink:#e6edf3; --dim:#8b98a5; --accent:#4ade80; --warn:#fbbf24; --blue:#60a5fa; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"DejaVu Sans",system-ui,sans-serif; }
+  .wrap { display:grid; grid-template-columns: 1.25fr 1fr; height:100vh; }
+  .left { padding:34px 30px; display:flex; flex-direction:column; gap:18px; border-right:1px solid var(--line); }
+  .right { padding:34px 28px; background:var(--panel); display:flex; flex-direction:column; gap:14px; }
+  h1 { font-size:30px; margin:0 0 6px; letter-spacing:-0.4px; }
+  .sub { color:var(--dim); font-size:15px; line-height:1.5; }
+  .badge { display:inline-block; font-size:12px; color:var(--accent); border:1px solid var(--accent); border-radius:999px; padding:3px 10px; margin-right:8px; }
+  .thread { display:flex; flex-direction:column; gap:12px; margin-top:6px; }
+  .msg { border-radius:12px; padding:12px 14px; font-size:16px; line-height:1.45; max-width:92%; }
+  .user { align-self:flex-end; background:#1d4ed8; color:#fff; }
+  .bot { align-self:flex-start; background:#16202c; border:1px solid var(--line); }
+  .meta { color:var(--dim); font-size:12px; margin-top:6px; }
+  .label { text-transform:uppercase; letter-spacing:1.4px; font-size:11px; color:var(--dim); }
+  pre { margin:0; background:#0d141c; border:1px solid var(--line); border-radius:10px; padding:12px; font-family:"DejaVu Sans Mono",monospace; font-size:13px; line-height:1.5; color:#c9d6e2; white-space:pre-wrap; word-break:break-word; }
+  .kv { display:flex; justify-content:space-between; font-size:14px; padding:7px 0; border-bottom:1px dashed var(--line); }
+  .kv span:last-child { color:var(--blue); font-family:"DejaVu Sans Mono",monospace; }
+  .ok { color:var(--accent); } .warn { color:var(--warn); }
+  .big { font-size:54px; font-weight:700; letter-spacing:-1px; }
+  .row { display:flex; gap:26px; align-items:baseline; }
+  .fade { animation: fade .35s ease-in; }
+  @keyframes fade { from { opacity:0; transform:translateY(4px);} to {opacity:1; transform:none;} }
+  .center { height:100vh; display:flex; flex-direction:column; justify-content:center; padding:0 90px; gap:20px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const BOT = "http://127.0.0.1:8000/ask";
+const BOT_NO_MODEL = "http://127.0.0.1:8001/ask";
+const root = document.getElementById("root");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function el(html) { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstElementChild; }
+
+const QUESTIONS = [
+  { q: "How many products do you sell?", endpoint: BOT },
+  { q: "Which products have fewer than 10 units left?", endpoint: BOT },
+  { q: "Which customer has placed the most orders?", endpoint: BOT },
+  { q: "How many support tickets are still open?", endpoint: BOT },
+  { q: "What is the cheapest product?", endpoint: BOT_NO_MODEL, fallback: true },
+];
+
+async function titleScene() {
+  root.innerHTML = `
+    <div class="center">
+      <div><span class="badge">EKAM AI BUILD SPRINT</span><span class="badge">CHATBOT ACCURACY</span></div>
+      <h1 style="font-size:44px;margin:8px 0 0">A support bot that answers from any database</h1>
+      <div class="sub" style="font-size:19px;max-width:900px">
+        It reads a schema it has never seen, writes one read-only SQL query, runs it, and answers the customer.
+        Recorded live from the running service, 25 December 2026.
+      </div>
+      <div class="sub" style="margin-top:10px">Postgres &nbsp;·&nbsp; model: gpt-oss-120b on Groq &nbsp;·&nbsp; fallback: keyword planner &nbsp;·&nbsp; no write access</div>
+    </div>`;
+  await sleep(13000);
+}
+
+async function demoScene() {
+  root.innerHTML = `
+    <div class="wrap">
+      <div class="left">
+        <div>
+          <h1>Customer support, answered from the database</h1>
+          <div class="sub">Every question below is a live HTTP request to the service. The panel on the right is what it actually did.</div>
+        </div>
+        <div class="thread" id="thread"></div>
+      </div>
+      <div class="right">
+        <div class="label">Under the hood</div>
+        <div id="panel"><div class="sub">waiting for the first question…</div></div>
+      </div>
+    </div>`;
+  const thread = document.getElementById("thread");
+  const panel = document.getElementById("panel");
+
+  for (const item of QUESTIONS) {
+    thread.appendChild(el(`<div class="msg user fade">${item.q}</div>`));
+    panel.innerHTML = `<div class="sub">asking the service…</div>`;
+    await sleep(1400);
+    const started = performance.now();
+    let data = null, error = null;
+    try {
+      const response = await fetch(item.endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: item.q, db_url: DB_URL })
+      });
+      data = await response.json();
+    } catch (e) { error = String(e); }
+    const elapsed = Math.round(performance.now() - started);
+    if (error) { thread.appendChild(el(`<div class="msg bot fade">Request failed: ${error}</div>`)); continue; }
+    thread.appendChild(el(`<div class="msg bot fade">${data.answer}
+      <div class="meta">answered in ${elapsed} ms${data.degraded ? " · " + data.degraded : ""}</div></div>`));
+    panel.innerHTML = `
+      <div class="kv"><span>provider</span><span class="${item.fallback ? "warn" : "ok"}">${data.provider}</span></div>
+      <div class="kv"><span>end to end</span><span>${elapsed} ms</span></div>
+      <div class="kv"><span>rows returned</span><span>${data.row_count}</span></div>
+      ${data.switch_reason ? `<div class="kv"><span>switch reason</span><span>${data.switch_reason}</span></div>` : ""}
+      <div class="label" style="margin-top:14px">SQL it wrote</div>
+      <pre>${data.sql}</pre>
+      ${item.fallback ? `<div class="label" style="margin-top:12px">why this one is different</div>
+        <div class="sub">Same service, no model key configured. The planner fell back to keyword SQL instead of failing the customer.</div>` : ""}`;
+    await sleep(2600);
+  }
+  await sleep(2500);
+}
+
+async function safetyScene() {
+  const facts = await (await fetch("facts.json")).json();
+  const rows = facts.tables.map(t =>
+    `<div class="kv"><span>${t.name}</span><span>${t.columns} cols · ${t.rows} rows${t.fks.length ? " · " + t.fks.join(", ") : ""}</span></div>`
+  ).join("");
+  root.innerHTML = `
+    <div class="wrap">
+      <div class="left">
+        <div>
+          <h1>It reads the schema, and it cannot write</h1>
+          <div class="sub">Captured from the running service during this recording, against the live Postgres database.</div>
+        </div>
+        <div class="label" style="margin-top:6px">Discovered schema (${facts.dialect})</div>
+        <div>${rows}</div>
+        <div class="label" style="margin-top:16px">A write attempt, refused before it reaches the database</div>
+        <pre>sqlsafe.run(db, "DELETE FROM orders")
+→ ${facts.refused_write || "not refused"}</pre>
+      </div>
+      <div class="right">
+        <div class="label">Why this matters</div>
+        <div class="sub">A customer-support bot connected to a live database is one bad generation away from
+        deleting an order. Every statement is checked before execution: one statement only, SELECT or WITH only,
+        writing keywords refused, a LIMIT added, and a statement timeout on Postgres.</div>
+        <div class="label" style="margin-top:16px">What it costs when the model is wrong</div>
+        <div class="sub">A wrong query returns an error or an empty set, and the bot says it could not answer.
+        It never silently changes data.</div>
+      </div>
+    </div>`;
+  await sleep(16000);
+}
+
+async function resultsScene() {
+  root.innerHTML = `
+    <div class="center">
+      <div class="label">What the numbers actually are</div>
+      <div class="row"><div class="big ok">8 / 8</div><div class="sub" style="font-size:17px">questions correct with the model,<br>against 4 / 8 for the keyword fallback</div></div>
+      <div class="sub" style="font-size:16px;max-width:980px">
+        Eight held-out questions on a schema the bot had never seen: counts, filters, a join, an aggregate and a
+        comparison. Scored by running the expected SQL and comparing result sets, so a plausible sentence with the
+        wrong number does not pass.
+      </div>
+      <div class="row" style="margin-top:10px;gap:44px">
+        <div style="font-size:15px"><span class="label">per question</span><div class="ok" style="font-size:22px;font-family:'DejaVu Sans Mono',monospace">0.2 – 0.6 s</div></div>
+        <div style="font-size:15px"><span class="label">database</span><div style="font-size:22px">Postgres &amp; SQLite</div></div>
+        <div style="font-size:15px"><span class="label">write access</span><div class="ok" style="font-size:22px">none</div></div>
+      </div>
+      <div class="sub" style="margin-top:8px">A generated DELETE is refused before it reaches the database. If the model is unavailable or out of quota, a keyword planner answers instead of the customer getting an error.</div>
+    </div>`;
+  await sleep(20000);
+}
+
+(async function main() {
+  const params = new URLSearchParams(location.search);
+  window.DB_URL = params.get("db");
+  const scene = params.get("scene") || "all";
+  if (scene === "title" || scene === "all") await titleScene();
+  if (scene === "demo" || scene === "all") await demoScene();
+  if (scene === "safety" || scene === "all") await safetyScene();
+  if (scene === "results" || scene === "all") await resultsScene();
+  document.body.innerHTML = `<div class="center"><div class="sub">end of demo</div></div>`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# The service itself is standard library only.
+# psycopg2 is needed only when the target database is Postgres (the challenge supplies one).
+psycopg2-binary>=2.9
