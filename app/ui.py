@@ -51,25 +51,23 @@ PAGE = """<!doctype html>
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 16px var(--gutter) 12px;
-    padding-top: max(16px, env(safe-area-inset-top));
+    padding: 10px var(--gutter) 6px;
+    padding-top: max(10px, env(safe-area-inset-top));
     flex: 0 0 auto;
   }
   .logo { flex: 0 0 auto; }
   .title { display: flex; flex-direction: column; line-height: 1.15; }
   .title b { font-size: 21px; letter-spacing: -0.01em; }
-  .title span { font-size: 14px; color: var(--muted); }
   .status {
-    margin-left: auto;
+    margin-left: auto; flex: 0 0 108px;
     display: inline-flex; align-items: center; gap: 7px;
-    font-size: 14px; font-weight: 600; color: var(--muted);
-    background: var(--card); border-radius: 999px; padding: 7px 12px;
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    background: var(--card); border-radius: 999px; padding: 5px 12px;
     box-shadow: var(--edge), var(--drop-sm);
   }
   .status .pip { width: 7px; height: 7px; border-radius: 50%; background: #c9a893; }
   .status.ready .pip { background: var(--clay); }
-  .status.bad { background: var(--sand); }
-  .status.bad .pip { background: var(--muted); }
+  #statusText { flex: 1; text-align: center; }
 
   .thread {
     flex: 1 1 auto;
@@ -83,7 +81,8 @@ PAGE = """<!doctype html>
   }
   .msg {
     flex: none;
-    max-width: min(90%, 640px);
+    max-width: min(86%, 640px);
+    line-height: 1.45;
     padding: 14px 18px;
     font-size: 18px;
     overflow-wrap: anywhere;
@@ -104,8 +103,8 @@ PAGE = """<!doctype html>
   }
   .msg.a.handoff { background: var(--sand); }
   .tag {
-    display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em;
-    text-transform: uppercase; color: var(--ink); margin-bottom: 6px; opacity: 0.85;
+    display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #795634; margin-bottom: 6px;
   }
   .meta { font-size: 14px; color: var(--muted); margin-top: 7px; }
   .typing { display: inline-flex; gap: 5px; align-items: center; height: 20px; }
@@ -114,13 +113,7 @@ PAGE = """<!doctype html>
   .typing i:nth-child(3) { animation-delay: 0.36s; }
   @keyframes blink { 0%, 100% { opacity: 0.25; } 45% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
-  .intro { margin: auto; text-align: center; max-width: 420px; color: var(--muted); }
-  .intro svg {
-    display: block; margin: 0 auto 22px; padding: 16px;
-    background: var(--card); color: var(--clay); border-radius: 30px;
-    box-shadow: var(--edge), var(--drop);
-  }
-  h1 { margin: 0 0 10px; color: var(--ink); font: 500 clamp(32px, 8vw, 42px)/1.15 Georgia, serif; letter-spacing: -.035em; }
+  .intro { margin: 0; font-size: 14px; color: var(--muted); }
   .dock { flex: none; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   .chips {
     display: flex; gap: 10px; overflow-x: auto; padding: 10px var(--gutter) 16px;
@@ -141,7 +134,7 @@ PAGE = """<!doctype html>
     box-shadow: var(--edge), var(--drop);
   }
   textarea {
-    flex: 1; min-height: 52px; max-height: 132px; resize: none;
+    flex: 1; min-height: 52px; max-height: calc(5lh + 26px); overflow-y: auto; border-radius: 26px; resize: none;
     padding: 13px 12px; font-size: 18px; line-height: 26px; background: transparent;
   }
   textarea::placeholder { color: var(--muted); }
@@ -150,7 +143,12 @@ PAGE = """<!doctype html>
     background: var(--clay); color: var(--card); padding: 0;
     display: grid; place-items: center;
   }
-  .send:disabled { background: #E4DAD0; color: #928479; cursor: wait; box-shadow: var(--edge); }
+  .send:disabled { cursor: wait; box-shadow: var(--edge), 0 3px 8px rgba(150, 120, 98, 0.08); }
+  .send:disabled svg { opacity: 0.45; }
+  :is(button, input, textarea, summary):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(121, 77, 54, 0.55), var(--drop-sm);
+  }
   .db { padding: 0 var(--gutter); }
   .db summary {
     cursor: pointer; color: var(--muted); font-size: 14px;
@@ -161,7 +159,6 @@ PAGE = """<!doctype html>
   .dbrow input, .dbrow button { border-radius: 18px; padding: 12px 14px; }
   .dbrow button { font-weight: 600; }
   @media (max-height: 560px) {
-    .intro svg, .title span { display: none; }
     header { padding-block: 6px; }
     .dock { padding-bottom: env(safe-area-inset-bottom); }
     .chips { padding-block: 6px; }
@@ -173,20 +170,12 @@ PAGE = """<!doctype html>
   __LOGO__
   <div class="title">
     <b>Ekam</b>
-    <span>ask the store database</span>
   </div>
   <div class="status" id="status"><span class="pip"></span><span id="statusText">connecting</span></div>
 </header>
 
-<main class="thread" id="thread" role="log">
-  <div class="intro" id="intro">
-    <svg width="88" height="88" viewBox="0 0 56 56" fill="currentColor" aria-hidden="true">
-      <path d="M9 24v-6q0-9 9-9h9v20H16q0-5-7-5Zm38 0v-6q0-9-9-9h-9v20h11q0-5 7-5Z"/>
-      <path d="M5 30a4 4 0 0 1 8 0v2h30v-2a4 4 0 0 1 8 0v8q0 5-5 5h-1v4h-4v-4H15v4h-4v-4h-1q-5 0-5-5Z"/>
-    </svg>
-    <h1>How can I help?</h1>
-    Ask about products, prices, stock, store hours, orders or returns.
-  </div>
+<main class="thread" id="thread" role="log" aria-live="polite" aria-relevant="additions">
+  <p class="intro" id="intro">Ekam answers your store questions.</p>
 </main>
 
 <div class="dock">
@@ -227,6 +216,7 @@ PAGE = """<!doctype html>
   var chips = document.getElementById("chips");
 
   function setStatus(text, kind) {
+    statusEl.style.visibility = "visible";
     statusText.textContent = text;
     statusEl.className = "status" + (kind ? " " + kind : "");
   }
@@ -235,8 +225,10 @@ PAGE = """<!doctype html>
     thread.scrollTop = thread.scrollHeight;
   }
 
+  new ResizeObserver(atBottom).observe(thread);
+
   function bubble(kind, text, opts) {
-    if (intro) { intro.style.display = "none"; }
+    intro.hidden = true;
     var el = document.createElement("div");
     el.className = "msg " + kind + (opts && opts.handoff ? " handoff" : "");
     if (opts && opts.tag) {
@@ -260,9 +252,10 @@ PAGE = """<!doctype html>
   }
 
   function typing() {
-    if (intro) { intro.style.display = "none"; }
+    intro.hidden = true;
     var el = document.createElement("div");
     el.className = "msg a";
+    el.setAttribute("aria-hidden", "true");
     var dots = document.createElement("span");
     dots.className = "typing";
     dots.innerHTML = "<i></i><i></i><i></i>";
@@ -285,8 +278,9 @@ PAGE = """<!doctype html>
       return sourceId;
     }).catch(function (err) {
       sourceId = null;
-      setStatus("offline", "bad");
-      throw err;
+      statusEl.style.visibility = "hidden";
+      bubble("a", "Could not connect. Check the database URL and try again.");
+      return null;
     });
   }
 
@@ -323,7 +317,7 @@ PAGE = """<!doctype html>
   document.getElementById("ask").addEventListener("submit", function (event) {
     event.preventDefault();
     var question = box.value.trim();
-    if (!question) { return; }
+    if (!question || !sourceId) { return; }
     box.value = "";
     box.style.height = "auto";
     ask(question);
@@ -338,7 +332,7 @@ PAGE = """<!doctype html>
 
   box.addEventListener("input", function () {
     box.style.height = "auto";
-    box.style.height = Math.min(box.scrollHeight, 132) + "px";
+    box.style.height = box.scrollHeight + "px";
   });
 
   Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (chip) {
@@ -352,10 +346,12 @@ PAGE = """<!doctype html>
     var url = document.getElementById("dburl").value.trim();
     if (!url) { return; }
     thread.querySelectorAll(".msg").forEach(function (node) { node.remove(); });
-    connect(url).then(function () { setStatus("ready", "ready"); });
+    intro.hidden = false;
+    connect(url);
   });
 
-  connect("").then(function () {
+  connect("").then(function (id) {
+    if (!id) { return; }
     var prefill = new URLSearchParams(location.search).get("q");
     if (prefill) { ask(prefill); }
   });
