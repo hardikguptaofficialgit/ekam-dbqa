@@ -26,7 +26,7 @@ Your previous attempt was rejected because it stated something that does not app
 %s
 Write the sentence again using only values that appear verbatim in the result."""
 
-MAX_TEXT_CHARS = 400
+MAX_TEXT_CHARS = 700
 SHOWN_ROWS = 3
 
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -357,7 +357,7 @@ def _model_sentence(question, result, provider=None, feedback=None):
                "rows": (result.get("rows") or [])[:20]}
     prompt = PHRASE_PROMPT if not feedback else PHRASE_PROMPT + (STRICT_TAIL % feedback)
     try:
-        text = provider.complete(prompt, str(payload), max_tokens=200)
+        text = provider.complete(prompt, str(payload), max_tokens=320)
     except Exception:  # noqa: BLE001 - a failed phrase falls back to the rows
         return None
     return _clean(text)
@@ -372,8 +372,26 @@ def _clean(text):
     text = re.sub(r"\s*\n+\s*", " ", text)
     text = re.sub(r"\s{2,}", " ", text).strip()
     if len(text) > MAX_TEXT_CHARS:
-        text = text[: MAX_TEXT_CHARS - 1].rstrip(" ;,") + "."
+        text = _shorten(text, MAX_TEXT_CHARS)
     return text
+
+
+def _shorten(text, limit):
+    """Cut to the limit without ending mid-word or mid-sentence.
+
+    A list of rows runs past the limit, and slicing at a character count used to
+    end the answer on a fragment such as "and clos." Cut at the last full
+    sentence instead, and fall back to a word boundary only when there is no
+    sentence end in the back half of the text.
+    """
+    window = text[:limit]
+    cut = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
+    if cut >= limit * 0.5:
+        return window[: cut + 1].strip()
+    cut = window.rfind(" ")
+    if cut > 0:
+        return window[:cut].rstrip(" ;,") + "."
+    return window.rstrip(" ;,") + "."
 
 
 def _columns(result):
