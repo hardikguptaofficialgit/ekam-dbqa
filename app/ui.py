@@ -25,15 +25,12 @@ PAGE = """<!doctype html>
 <style>
   :root {
     --cream: #f4ece2;
-    --surface: #fbf5ee;
-    --card: #fffcf7;
-    --ink: #33261f;
-    --muted: #8d7a6c;
-    --clay: #c2694a;
-    --clay-deep: #a44e30;
-    --clay-soft: #eed6c8;
-    --sand: #f3e3d2;
-    --sage: #7d9a72;
+    --card: #FFFCF7;
+    --ink: #392C25;
+    --muted: #736257;
+    --clay: #C2694A;
+    --sand: #EADBC6;
+    --gutter: max(16px, (100vw - 780px) / 2);
     --drop: 0 10px 24px rgba(150, 120, 98, 0.16);
     --drop-sm: 0 6px 16px rgba(150, 120, 98, 0.14);
     --edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -54,110 +51,120 @@ PAGE = """<!doctype html>
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 16px 18px 12px;
+    padding: 16px var(--gutter) 12px;
     padding-top: max(16px, env(safe-area-inset-top));
     flex: 0 0 auto;
   }
   .logo { flex: 0 0 auto; }
   .title { display: flex; flex-direction: column; line-height: 1.15; }
-  .title b { font-size: 18px; letter-spacing: -0.01em; }
-  .title span { font-size: 12.5px; color: var(--muted); }
+  .title b { font-size: 21px; letter-spacing: -0.01em; }
+  .title span { font-size: 14px; color: var(--muted); }
   .status {
     margin-left: auto;
     display: inline-flex; align-items: center; gap: 7px;
-    font-size: 12.5px; font-weight: 600; color: var(--muted);
-    background: var(--surface); border-radius: 999px; padding: 7px 12px;
+    font-size: 14px; font-weight: 600; color: var(--muted);
+    background: var(--card); border-radius: 999px; padding: 7px 12px;
     box-shadow: var(--edge), var(--drop-sm);
   }
   .status .pip { width: 7px; height: 7px; border-radius: 50%; background: #c9a893; }
-  .status.ready { color: #4f6a48; }
-  .status.ready .pip { background: var(--sage); }
-  .status.bad { color: #9a3320; }
-  .status.bad .pip { background: #b4503a; }
+  .status.ready .pip { background: var(--clay); }
+  .status.bad { background: var(--sand); }
+  .status.bad .pip { background: var(--muted); }
 
   .thread {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 8px 18px 12px;
+    padding: 16px var(--gutter) 20px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    scroll-behavior: smooth;
+    gap: 18px;
   }
-  .thread::after { content: ""; display: block; height: 2px; }
-  .msg { max-width: 86%; padding: 13px 16px; font-size: 16.5px; line-height: 1.45; }
+  .msg {
+    flex: none;
+    max-width: min(90%, 640px);
+    padding: 14px 18px;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    box-shadow: var(--edge), var(--drop);
+  }
   .msg.q {
     align-self: flex-end;
     background: var(--clay);
     color: #fff8f2;
     border-radius: 20px 20px 6px 20px;
-    box-shadow: var(--edge), 0 8px 18px rgba(163, 90, 62, 0.22);
+    font-weight: 700;
   }
   .msg.a {
     align-self: flex-start;
     background: var(--card);
     border-radius: 20px 20px 20px 6px;
-    box-shadow: var(--edge), var(--drop);
   }
   .msg.a.handoff { background: var(--sand); }
   .tag {
     display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em;
-    text-transform: uppercase; color: var(--clay-deep); margin-bottom: 6px; opacity: 0.85;
+    text-transform: uppercase; color: var(--ink); margin-bottom: 6px; opacity: 0.85;
   }
-  .meta { font-size: 12px; color: var(--muted); margin-top: 7px; }
+  .meta { font-size: 14px; color: var(--muted); margin-top: 7px; }
   .typing { display: inline-flex; gap: 5px; align-items: center; height: 20px; }
-  .typing i { width: 6px; height: 6px; border-radius: 50%; background: #c2ab99; animation: blink 1.1s infinite; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--clay); animation: blink 1.1s infinite; }
   .typing i:nth-child(2) { animation-delay: 0.18s; }
   .typing i:nth-child(3) { animation-delay: 0.36s; }
   @keyframes blink { 0%, 100% { opacity: 0.25; } 45% { opacity: 1; } }
-  .intro { color: var(--muted); font-size: 14.5px; padding: 6px 2px 2px; }
-  .intro b { color: var(--ink); font-weight: 600; }
-
-  .dock { flex: 0 0 auto; padding: 6px 0 max(12px, env(safe-area-inset-bottom)); }
+  @media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
+  .intro { margin: auto; text-align: center; max-width: 420px; color: var(--muted); }
+  .intro svg {
+    display: block; margin: 0 auto 22px; padding: 16px;
+    background: var(--card); color: var(--clay); border-radius: 30px;
+    box-shadow: var(--edge), var(--drop);
+  }
+  h1 { margin: 0 0 10px; color: var(--ink); font: 500 clamp(32px, 8vw, 42px)/1.15 Georgia, serif; letter-spacing: -.035em; }
+  .dock { flex: none; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   .chips {
-    display: flex; gap: 8px; overflow-x: auto; padding: 6px 18px 10px;
+    display: flex; gap: 10px; overflow-x: auto; padding: 10px var(--gutter) 16px;
     scrollbar-width: none;
   }
-  .chips::-webkit-scrollbar { display: none; }
+  button, input, textarea {
+    border: 0; font: inherit; color: inherit; background: var(--card); min-width: 0;
+  }
+  button { cursor: pointer; }
+  button, .ask, .dbrow input { box-shadow: var(--edge), var(--drop-sm); }
   .chip {
-    flex: 0 0 auto; border: 0; background: var(--surface); color: var(--clay-deep);
-    font: inherit; font-size: 14.5px; font-weight: 600; border-radius: 999px;
-    padding: 10px 14px; cursor: pointer; box-shadow: var(--edge), var(--drop-sm);
+    flex: none; font-size: 16px; font-weight: 500; border-radius: 24px;
+    padding: 10px 16px;
   }
-  .chip:disabled { opacity: 0.5; }
-  form.ask { display: flex; gap: 9px; align-items: flex-end; padding: 0 18px; }
+  .ask {
+    margin: 0 var(--gutter); display: flex; align-items: flex-end;
+    background: var(--card); border-radius: 34px; padding: 8px;
+    box-shadow: var(--edge), var(--drop);
+  }
   textarea {
-    flex: 1; min-height: 52px; max-height: 132px; resize: none; border: 0;
-    border-radius: 22px; padding: 15px 18px; font: inherit; font-size: 16.5px;
-    color: var(--ink); background: var(--card);
-    box-shadow: var(--edge), var(--drop); outline: none;
+    flex: 1; min-height: 52px; max-height: 132px; resize: none;
+    padding: 13px 12px; font-size: 18px; line-height: 26px; background: transparent;
   }
-  textarea::placeholder { color: #b3a094; }
-  button.send {
-    flex: 0 0 auto; border: 0; border-radius: 50%; width: 52px; height: 52px;
-    background: var(--clay); color: #fff8f2; padding: 0;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; box-shadow: var(--edge), 0 8px 18px rgba(163, 90, 62, 0.24);
+  textarea::placeholder { color: var(--muted); }
+  .send {
+    flex: none; border-radius: 50%; width: 52px; height: 52px;
+    background: var(--clay); color: var(--card); padding: 0;
+    display: grid; place-items: center;
   }
-  button.send svg { display: block; margin-left: -2px; }
-  button.send:disabled { opacity: 0.45; box-shadow: var(--edge), 0 4px 10px rgba(163, 90, 62, 0.12); }
-  .db { padding: 0 18px; }
+  .send:disabled { background: #E4DAD0; color: #928479; cursor: wait; box-shadow: var(--edge); }
+  .db { padding: 0 var(--gutter); }
   .db summary {
-    cursor: pointer; list-style: none; color: var(--muted); font-size: 12.5px;
-    padding: 2px 0 6px;
+    cursor: pointer; color: var(--muted); font-size: 14px;
+    text-align: center; padding: 12px 0 2px;
   }
-  .db summary::-webkit-details-marker { display: none; }
-  .dbrow { display: flex; gap: 8px; padding: 4px 0 6px; }
-  .dbrow input {
-    flex: 1; border: 0; border-radius: 16px; padding: 12px 14px; font: inherit; font-size: 14px;
-    background: var(--card); color: var(--ink); box-shadow: var(--edge), var(--drop-sm); outline: none;
-  }
-  .dbrow button {
-    border: 0; border-radius: 16px; background: var(--clay-soft); color: var(--clay-deep);
-    font: inherit; font-size: 14px; font-weight: 700; padding: 12px 14px; cursor: pointer;
-    box-shadow: var(--edge), var(--drop-sm);
+  .dbrow { display: flex; gap: 8px; padding-top: 10px; }
+  .dbrow input { flex: 1; }
+  .dbrow input, .dbrow button { border-radius: 18px; padding: 12px 14px; }
+  .dbrow button { font-weight: 600; }
+  @media (max-height: 560px) {
+    .intro svg, .title span { display: none; }
+    header { padding-block: 6px; }
+    .dock { padding-bottom: env(safe-area-inset-bottom); }
+    .chips { padding-block: 6px; }
   }
 </style>
 </head>
@@ -171,9 +178,15 @@ PAGE = """<!doctype html>
   <div class="status" id="status"><span class="pip"></span><span id="statusText">connecting</span></div>
 </header>
 
-<main class="thread" id="thread">
-  <div class="intro" id="intro">Ask about products, prices, stock, stores, orders or policy.
-    Answers come from the database, and a person takes over when the data cannot answer.</div>
+<main class="thread" id="thread" role="log">
+  <div class="intro" id="intro">
+    <svg width="88" height="88" viewBox="0 0 56 56" fill="currentColor" aria-hidden="true">
+      <path d="M9 24v-6q0-9 9-9h9v20H16q0-5-7-5Zm38 0v-6q0-9-9-9h-9v20h11q0-5 7-5Z"/>
+      <path d="M5 30a4 4 0 0 1 8 0v2h30v-2a4 4 0 0 1 8 0v8q0 5-5 5h-1v4h-4v-4H15v4h-4v-4h-1q-5 0-5-5Z"/>
+    </svg>
+    <h1>How can I help?</h1>
+    Ask about products, prices, stock, store hours, orders or returns.
+  </div>
 </main>
 
 <div class="dock">
@@ -184,19 +197,18 @@ PAGE = """<!doctype html>
     <button class="chip" data-q="What is your return policy?">Return policy</button>
   </div>
   <form class="ask" id="ask">
-    <textarea id="box" rows="1" placeholder="Ask about prices, stores, orders..." autocomplete="off"></textarea>
+    <textarea id="box" rows="1" aria-label="Question" placeholder="Ask Ekam anything…" autocomplete="off"></textarea>
     <button class="send" id="send" type="submit" aria-label="Send">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-        <path d="M3.4 11.2 20.2 4.1c.6-.3 1.2.3 1 .9l-4.9 15.1c-.2.6-1 .7-1.4.2l-3.2-4.4-4.6-1.6c-.6-.2-.7-1-.1-1.3z" fill="#fff8f2"/>
-        <path d="M11.7 15.9 19.6 5.6l-9.9 8.3z" fill="#e8b7a2"/>
+      <svg viewBox="0 0 24 24" width="29" height="29" aria-hidden="true">
+        <path fill="currentColor" d="M2 9.5 21 2q1.4-.5 1 1L16 21q-.4 1.3-1.6.5L9 17l-2.5 2.5V15L18 5.5 5.7 12.8 2 11q-1.5-.8 0-1.5Z"/>
       </svg>
     </button>
   </form>
   <div class="db">
     <details>
-      <summary>use a different database</summary>
+      <summary>Use a different database</summary>
       <div class="dbrow">
-        <input id="dburl" placeholder="postgresql://user:pass@host:5432/db">
+        <input id="dburl" aria-label="Database URL" placeholder="postgresql://user:pass@host:5432/db">
         <button id="connect" type="button">Connect</button>
       </div>
     </details>
