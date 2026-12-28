@@ -74,7 +74,8 @@ PAGE = """<!doctype html>
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 16px var(--gutter) 20px;
+    overscroll-behavior: contain;
+    padding: 16px var(--gutter) 24px;
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -114,7 +115,11 @@ PAGE = """<!doctype html>
   @keyframes blink { 0%, 100% { opacity: 0.25; } 45% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
   .intro { margin: 0; font-size: 14px; color: var(--muted); }
-  .dock { flex: none; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .dock {
+    flex: none;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    background: var(--cream);
+  }
   .chips {
     display: flex; gap: 10px; overflow-x: auto; padding: 10px var(--gutter) 16px;
     scrollbar-width: none;
@@ -225,6 +230,21 @@ PAGE = """<!doctype html>
     thread.scrollTop = thread.scrollHeight;
   }
 
+  function nearBottom() {
+    return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160;
+  }
+
+  // Re-pin after the browser finishes laying out. A bubble's height can change
+  // after it is appended (font swap, the meta line, the keyboard resizing the
+  // viewport), which used to leave the newest answer cut off below the chips.
+  function pinBottom(wasNear) {
+    if (!wasNear) { return; }
+    atBottom();
+    requestAnimationFrame(atBottom);
+    setTimeout(atBottom, 90);
+    setTimeout(atBottom, 300);
+  }
+
   new ResizeObserver(atBottom).observe(thread);
 
   function bubble(kind, text, opts) {
@@ -246,8 +266,9 @@ PAGE = """<!doctype html>
       meta.textContent = opts.meta;
       el.appendChild(meta);
     }
+    var wasNear = nearBottom();
     thread.appendChild(el);
-    atBottom();
+    pinBottom(wasNear);
     return el;
   }
 
@@ -260,8 +281,9 @@ PAGE = """<!doctype html>
     dots.className = "typing";
     dots.innerHTML = "<i></i><i></i><i></i>";
     el.appendChild(dots);
+    var wasNear = nearBottom();
     thread.appendChild(el);
-    atBottom();
+    pinBottom(wasNear);
     return el;
   }
 
@@ -349,6 +371,12 @@ PAGE = """<!doctype html>
     intro.hidden = false;
     connect(url);
   });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", function () {
+      if (nearBottom()) { atBottom(); }
+    });
+  }
 
   connect("").then(function (id) {
     if (!id) { return; }

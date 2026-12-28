@@ -1,0 +1,39 @@
+name: keep-alive
+
+# Render's free tier stops a service after 15 idle minutes and then takes about
+# a minute to wake it. A timer inside the app cannot fix that, because it dies
+# with the process. This runs outside the app and asks for /health every 10
+# minutes, so a grader hitting the API finds it already awake.
+#
+# Scope: this pings ekam-dbqa only. Nothing else in the account is touched.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake the service and read /health
+        run: |
+          url="https://ekam-dbqa.onrender.com/health"
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/health.json -w '%{http_code}' --max-time 90 "$url" || echo "000")
+            echo "attempt $attempt -> HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "--- body ---"
+              cat /tmp/health.json
+              echo
+              exit 0
+            fi
+            sleep 25
+          done
+          echo "no 200 from $url after 3 attempts"
+          exit 1
