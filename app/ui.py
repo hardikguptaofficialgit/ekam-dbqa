@@ -137,10 +137,12 @@ PAGE = """<!doctype html>
   textarea::placeholder { color: #b3a094; }
   button.send {
     flex: 0 0 auto; border: 0; border-radius: 50%; width: 52px; height: 52px;
-    background: var(--clay); color: #fff8f2; font: inherit; font-size: 19px;
+    background: var(--clay); color: #fff8f2; padding: 0;
+    display: flex; align-items: center; justify-content: center;
     cursor: pointer; box-shadow: var(--edge), 0 8px 18px rgba(163, 90, 62, 0.24);
   }
-  button.send:disabled { opacity: 0.45; }
+  button.send svg { display: block; margin-left: -2px; }
+  button.send:disabled { opacity: 0.45; box-shadow: var(--edge), 0 4px 10px rgba(163, 90, 62, 0.12); }
   .db { padding: 0 18px; }
   .db summary {
     cursor: pointer; list-style: none; color: var(--muted); font-size: 12.5px;
@@ -183,7 +185,12 @@ PAGE = """<!doctype html>
   </div>
   <form class="ask" id="ask">
     <textarea id="box" rows="1" placeholder="Ask about prices, stores, orders..." autocomplete="off"></textarea>
-    <button class="send" id="send" type="submit" aria-label="Ask">&#8593;</button>
+    <button class="send" id="send" type="submit" aria-label="Send">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M3.4 11.2 20.2 4.1c.6-.3 1.2.3 1 .9l-4.9 15.1c-.2.6-1 .7-1.4.2l-3.2-4.4-4.6-1.6c-.6-.2-.7-1-.1-1.3z" fill="#fff8f2"/>
+        <path d="M11.7 15.9 19.6 5.6l-9.9 8.3z" fill="#e8b7a2"/>
+      </svg>
+    </button>
   </form>
   <div class="db">
     <details>
