@@ -1,11 +1,12 @@
 """The page a person opens: ask the database a question and read the answer.
 
-Claymorphism: soft, puffy, light, no borders anywhere. Built for a 390-wide phone
-first. It talks to the same two endpoints the grader uses (/connect and /chat), so
-what someone tries here is exactly what gets scored.
+Chat-app layout: a scrolling message column that fills the screen, chips and the
+composer pinned at the bottom, newest message always in view. Claymorphism, no
+borders, no gradients, no glow: depth comes from a light top edge and a soft drop.
+Presentation only - it calls the same /connect and /chat the grader uses.
 """
 
-LOGO = """<svg class="logo" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="Ekam">
+LOGO = """<svg class="logo" width="34" height="34" viewBox="0 0 48 48" role="img" aria-label="Ekam">
   <rect width="48" height="48" rx="15" fill="#c2694a"/>
   <path d="M15 20.5A4.5 4.5 0 0 1 19.5 16h9A4.5 4.5 0 0 1 33 20.5v6a4.5 4.5 0 0 1-4.5 4.5h-6.7l-4.4 3.6c-.7.5-1.6 0-1.6-.8v-3.2A4.5 4.5 0 0 1 15 26.5z" fill="#fff8f2"/>
   <circle cx="19.8" cy="23.5" r="1.9" fill="#c2694a"/>
@@ -18,171 +19,209 @@ PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4ece2">
 <title>Ekam - ask the store database</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='16' fill='%23c2694a'/%3E%3Ccircle cx='19' cy='23' r='2' fill='%23fff8f2'/%3E%3Ccircle cx='24' cy='23' r='2' fill='%23fff8f2'/%3E%3Ccircle cx='29' cy='23' r='2' fill='%23fff8f2'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='15' fill='%23c2694a'/%3E%3Ccircle cx='19' cy='23' r='2' fill='%23fff8f2'/%3E%3Ccircle cx='24' cy='23' r='2' fill='%23fff8f2'/%3E%3Ccircle cx='29' cy='23' r='2' fill='%23fff8f2'/%3E%3C/svg%3E">
 <style>
   :root {
     --cream: #f4ece2;
-    --cream-deep: #ece0d2;
+    --surface: #fbf5ee;
+    --card: #fffcf7;
     --ink: #33261f;
     --muted: #8d7a6c;
     --clay: #c2694a;
     --clay-deep: #a44e30;
-    --clay-light: #e7926c;
-    --clay-soft: #f2d8c9;
+    --clay-soft: #eed6c8;
+    --sand: #f3e3d2;
     --sage: #7d9a72;
-    --lift: 10px 10px 24px rgba(163, 126, 104, 0.28), -8px -8px 20px rgba(255, 255, 255, 0.92);
-    --lift-sm: 6px 6px 14px rgba(163, 126, 104, 0.22), -5px -5px 12px rgba(255, 255, 255, 0.9);
-    --press: inset 4px 4px 10px rgba(163, 126, 104, 0.28), inset -4px -4px 10px rgba(255, 255, 255, 0.85);
+    --drop: 0 10px 24px rgba(150, 120, 98, 0.16);
+    --drop-sm: 0 6px 16px rgba(150, 120, 98, 0.14);
+    --edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; }
+  html, body { margin: 0; height: 100%; }
   body {
-    background:
-      radial-gradient(120% 80% at 15% -10%, #fbf5ee 0%, rgba(251,245,238,0) 60%),
-      radial-gradient(100% 70% at 110% 0%, #f7ded0 0%, rgba(247,222,208,0) 55%),
-      var(--cream);
+    background: var(--cream);
     color: var(--ink);
-    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
-    padding: 26px 18px 44px;
-    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
   }
-  .wrap { max-width: 620px; margin: 0 auto; }
-  header { margin-bottom: 20px; }
-  .mark { display: flex; align-items: center; gap: 13px; }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 16px 18px 12px;
+    padding-top: max(16px, env(safe-area-inset-top));
+    flex: 0 0 auto;
+  }
   .logo { flex: 0 0 auto; }
-  h1 { font-size: 31px; line-height: 1; letter-spacing: -0.025em; margin: 0; font-weight: 800; }
-  .tagline { color: var(--muted); font-size: 14px; margin: 3px 0 0; letter-spacing: 0.01em; }
-  .sub { color: #6f5f54; font-size: 16px; margin: 16px 0 0; max-width: 34ch; }
+  .title { display: flex; flex-direction: column; line-height: 1.15; }
+  .title b { font-size: 18px; letter-spacing: -0.01em; }
+  .title span { font-size: 12.5px; color: var(--muted); }
   .status {
-    display: inline-flex; align-items: center; gap: 9px;
-    background: var(--cream); color: var(--clay-deep);
-    border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700;
-    margin-top: 16px; box-shadow: var(--press);
+    margin-left: auto;
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 600; color: var(--muted);
+    background: var(--surface); border-radius: 999px; padding: 7px 12px;
+    box-shadow: var(--edge), var(--drop-sm);
   }
-  .status .pip { width: 9px; height: 9px; border-radius: 50%; background: var(--clay);
-                 box-shadow: 0 0 0 4px rgba(194, 105, 74, 0.18); }
+  .status .pip { width: 7px; height: 7px; border-radius: 50%; background: #c9a893; }
   .status.ready { color: #4f6a48; }
-  .status.ready .pip { background: var(--sage); box-shadow: 0 0 0 4px rgba(125, 154, 114, 0.2); }
+  .status.ready .pip { background: var(--sage); }
   .status.bad { color: #9a3320; }
-  .status.bad .pip { background: #c0392b; box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.18); }
-  .thread { display: flex; flex-direction: column; gap: 14px; margin: 26px 0 8px; }
-  .msg { max-width: 92%; padding: 16px 18px; border-radius: 24px; font-size: 17px; }
+  .status.bad .pip { background: #b4503a; }
+
+  .thread {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+  .thread::after { content: ""; display: block; height: 2px; }
+  .msg { max-width: 86%; padding: 13px 16px; font-size: 16.5px; line-height: 1.45; }
   .msg.q {
-    align-self: flex-end; color: #fff8f3; border-bottom-right-radius: 10px;
-    background: linear-gradient(145deg, var(--clay-light), var(--clay-deep));
-    box-shadow: 8px 10px 22px rgba(163, 90, 62, 0.34), inset 1px 1px 0 rgba(255,255,255,0.35);
+    align-self: flex-end;
+    background: var(--clay);
+    color: #fff8f2;
+    border-radius: 20px 20px 6px 20px;
+    box-shadow: var(--edge), 0 8px 18px rgba(163, 90, 62, 0.22);
   }
   .msg.a {
-    align-self: flex-start; background: var(--cream); border-bottom-left-radius: 10px;
-    box-shadow: var(--lift);
+    align-self: flex-start;
+    background: var(--card);
+    border-radius: 20px 20px 20px 6px;
+    box-shadow: var(--edge), var(--drop);
   }
-  .msg.a.handoff { background: #fbf1e2; }
-  .tag { display: inline-block; font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em;
-         text-transform: uppercase; color: var(--clay-deep); background: rgba(194, 105, 74, 0.14);
-         border-radius: 999px; padding: 5px 11px; margin-bottom: 9px; }
-  .meta { font-size: 12.5px; color: var(--muted); margin-top: 9px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 9px; margin: 10px 0 20px; }
+  .msg.a.handoff { background: var(--sand); }
+  .tag {
+    display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--clay-deep); margin-bottom: 6px; opacity: 0.85;
+  }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 7px; }
+  .typing { display: inline-flex; gap: 5px; align-items: center; height: 20px; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: #c2ab99; animation: blink 1.1s infinite; }
+  .typing i:nth-child(2) { animation-delay: 0.18s; }
+  .typing i:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes blink { 0%, 100% { opacity: 0.25; } 45% { opacity: 1; } }
+  .intro { color: var(--muted); font-size: 14.5px; padding: 6px 2px 2px; }
+  .intro b { color: var(--ink); font-weight: 600; }
+
+  .dock { flex: 0 0 auto; padding: 6px 0 max(12px, env(safe-area-inset-bottom)); }
+  .chips {
+    display: flex; gap: 8px; overflow-x: auto; padding: 6px 18px 10px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
   .chip {
-    background: var(--cream); color: var(--clay-deep); border: 0; border-radius: 999px;
-    padding: 11px 15px; font-size: 15px; font-weight: 700; cursor: pointer;
-    box-shadow: var(--lift-sm);
+    flex: 0 0 auto; border: 0; background: var(--surface); color: var(--clay-deep);
+    font: inherit; font-size: 14.5px; font-weight: 600; border-radius: 999px;
+    padding: 10px 14px; cursor: pointer; box-shadow: var(--edge), var(--drop-sm);
   }
-  .chip:active { box-shadow: var(--press); }
-  form.ask { display: flex; gap: 12px; align-items: flex-end; }
+  .chip:disabled { opacity: 0.5; }
+  form.ask { display: flex; gap: 9px; align-items: flex-end; padding: 0 18px; }
   textarea {
-    flex: 1; min-height: 68px; max-height: 150px; resize: none; border: 0; border-radius: 22px;
-    padding: 18px 19px; font: inherit; color: var(--ink); background: var(--cream);
-    box-shadow: var(--press); outline: none;
+    flex: 1; min-height: 52px; max-height: 132px; resize: none; border: 0;
+    border-radius: 22px; padding: 15px 18px; font: inherit; font-size: 16.5px;
+    color: var(--ink); background: var(--card);
+    box-shadow: var(--edge), var(--drop); outline: none;
   }
-  textarea::placeholder { color: #b7a396; }
+  textarea::placeholder { color: #b3a094; }
   button.send {
-    border: 0; border-radius: 22px; color: #fff8f3; font: inherit; font-weight: 800;
-    padding: 18px 21px; cursor: pointer;
-    background: linear-gradient(145deg, var(--clay-light), var(--clay-deep));
-    box-shadow: 8px 10px 22px rgba(163, 90, 62, 0.34), inset 1px 1px 0 rgba(255,255,255,0.35);
+    flex: 0 0 auto; border: 0; border-radius: 50%; width: 52px; height: 52px;
+    background: var(--clay); color: #fff8f2; font: inherit; font-size: 19px;
+    cursor: pointer; box-shadow: var(--edge), 0 8px 18px rgba(163, 90, 62, 0.24);
   }
-  button.send:active { transform: translateY(1px); }
-  button.send[disabled] { opacity: 0.45; box-shadow: none; }
-  details { margin-top: 30px; }
-  summary { cursor: pointer; color: var(--muted); font-size: 15px; font-weight: 700; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: " +"; color: var(--clay); }
-  details[open] summary::after { content: " -"; }
-  .dbrow { display: flex; gap: 10px; margin-top: 14px; }
+  button.send:disabled { opacity: 0.45; }
+  .db { padding: 0 18px; }
+  .db summary {
+    cursor: pointer; list-style: none; color: var(--muted); font-size: 12.5px;
+    padding: 2px 0 6px;
+  }
+  .db summary::-webkit-details-marker { display: none; }
+  .dbrow { display: flex; gap: 8px; padding: 4px 0 6px; }
   .dbrow input {
-    flex: 1; border: 0; border-radius: 18px; padding: 15px 17px; font: inherit; font-size: 15px;
-    background: var(--cream); box-shadow: var(--press); outline: none; color: var(--ink);
+    flex: 1; border: 0; border-radius: 16px; padding: 12px 14px; font: inherit; font-size: 14px;
+    background: var(--card); color: var(--ink); box-shadow: var(--edge), var(--drop-sm); outline: none;
   }
-  .dbrow button { border: 0; border-radius: 18px; background: var(--clay-soft); color: var(--clay-deep);
-                  font: inherit; font-weight: 800; padding: 15px 17px; cursor: pointer;
-                  box-shadow: var(--lift-sm); }
-  .hint { color: var(--muted); font-size: 13.5px; margin: 12px 0 0; }
-  footer { color: var(--muted); font-size: 13px; margin-top: 38px; }
+  .dbrow button {
+    border: 0; border-radius: 16px; background: var(--clay-soft); color: var(--clay-deep);
+    font: inherit; font-size: 14px; font-weight: 700; padding: 12px 14px; cursor: pointer;
+    box-shadow: var(--edge), var(--drop-sm);
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="mark">
-      __LOGO__
-      <div>
-        <h1>Ekam</h1>
-        <p class="tagline">ask the store database</p>
-      </div>
-    </div>
-    <p class="sub">Answers come from the rows themselves, and a person takes over when the data
-      cannot answer.</p>
-    <div class="status" id="status"><span class="pip"></span><span id="statusText">Connecting to the practice database...</span></div>
-  </header>
+<header>
+  __LOGO__
+  <div class="title">
+    <b>Ekam</b>
+    <span>ask the store database</span>
+  </div>
+  <div class="status" id="status"><span class="pip"></span><span id="statusText">connecting</span></div>
+</header>
 
-  <div class="thread" id="thread"></div>
+<main class="thread" id="thread">
+  <div class="intro" id="intro">Ask about products, prices, stock, stores, orders or policy.
+    Answers come from the database, and a person takes over when the data cannot answer.</div>
+</main>
 
+<div class="dock">
   <div class="chips" id="chips">
     <button class="chip" data-q="What is the price of the Aurelia sofa 3 seater?">Aurelia 3-seater price</button>
     <button class="chip" data-q="Show me your cheapest sofa">Cheapest sofa</button>
     <button class="chip" data-q="What time does the Koramangala store open and close?">Koramangala hours</button>
     <button class="chip" data-q="What is your return policy?">Return policy</button>
   </div>
-
   <form class="ask" id="ask">
     <textarea id="box" rows="1" placeholder="Ask about prices, stores, orders..." autocomplete="off"></textarea>
-    <button class="send" id="send" type="submit">Ask</button>
+    <button class="send" id="send" type="submit" aria-label="Ask">&#8593;</button>
   </form>
-
-  <details>
-    <summary>Use a different database</summary>
-    <div class="dbrow">
-      <input id="dburl" placeholder="postgresql://user:pass@host:5432/db">
-      <button id="connect" type="button">Connect</button>
-    </div>
-    <p class="hint">The practice database is loaded already. Paste a Postgres URL only if you want
-      to try your own tables.</p>
-  </details>
-
-  <footer>Ekam reads the schema, writes one read-only query, and answers in a sentence.</footer>
+  <div class="db">
+    <details>
+      <summary>use a different database</summary>
+      <div class="dbrow">
+        <input id="dburl" placeholder="postgresql://user:pass@host:5432/db">
+        <button id="connect" type="button">Connect</button>
+      </div>
+    </details>
+  </div>
 </div>
 
 <script>
   var sourceId = null;
   var sessionId = "s" + Math.random().toString(36).slice(2, 10);
   var thread = document.getElementById("thread");
+  var intro = document.getElementById("intro");
   var statusEl = document.getElementById("status");
   var statusText = document.getElementById("statusText");
   var box = document.getElementById("box");
   var send = document.getElementById("send");
+  var chips = document.getElementById("chips");
 
   function setStatus(text, kind) {
     statusText.textContent = text;
     statusEl.className = "status" + (kind ? " " + kind : "");
   }
 
+  function atBottom() {
+    thread.scrollTop = thread.scrollHeight;
+  }
+
   function bubble(kind, text, opts) {
+    if (intro) { intro.style.display = "none"; }
     var el = document.createElement("div");
     el.className = "msg " + kind + (opts && opts.handoff ? " handoff" : "");
     if (opts && opts.tag) {
-      var tag = document.createElement("div");
+      var tag = document.createElement("span");
       tag.className = "tag";
       tag.textContent = opts.tag;
       el.appendChild(tag);
@@ -197,12 +236,25 @@ PAGE = """<!doctype html>
       el.appendChild(meta);
     }
     thread.appendChild(el);
-    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    atBottom();
+    return el;
+  }
+
+  function typing() {
+    if (intro) { intro.style.display = "none"; }
+    var el = document.createElement("div");
+    el.className = "msg a";
+    var dots = document.createElement("span");
+    dots.className = "typing";
+    dots.innerHTML = "<i></i><i></i><i></i>";
+    el.appendChild(dots);
+    thread.appendChild(el);
+    atBottom();
     return el;
   }
 
   function connect(dbUrl) {
-    setStatus("Connecting...", "");
+    setStatus("connecting", "");
     return fetch("/connect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -210,11 +262,11 @@ PAGE = """<!doctype html>
     }).then(function (r) { return r.json(); }).then(function (data) {
       if (!data.source_id) { throw new Error(data.error || "connect failed"); }
       sourceId = data.source_id;
-      setStatus("Practice database ready", "ready");
+      setStatus("ready", "ready");
       return sourceId;
     }).catch(function (err) {
       sourceId = null;
-      setStatus("Could not connect: " + err.message, "bad");
+      setStatus("offline", "bad");
       throw err;
     });
   }
@@ -222,33 +274,39 @@ PAGE = """<!doctype html>
   function ask(question) {
     if (!question || !sourceId) { return; }
     bubble("q", question);
-    var pending = bubble("a", "Thinking...");
+    var pending = typing();
     send.disabled = true;
+    box.disabled = true;
     fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source_id: sourceId, session_id: sessionId, message: question })
     }).then(function (r) { return r.json(); }).then(function (data) {
       pending.remove();
-      var seconds = data.latency_ms >= 200 ? (data.latency_ms / 1000).toFixed(1) + "s" : null;
-      var meta = [];
-      if (seconds) { meta.push("answered in " + seconds); }
-      if (data.provider) { meta.push(data.provider); }
+      var bits = [];
+      if (data.latency_ms >= 200) { bits.push((data.latency_ms / 1000).toFixed(1) + "s"); }
+      if (data.provider) { bits.push(data.provider); }
       if (data.handoff) {
-        bubble("a", data.answer, { handoff: true, tag: "Passed to a person", meta: meta.join(" - ") });
+        bubble("a", data.answer, { handoff: true, tag: "passed to a person", meta: bits.join(" - ") });
       } else {
-        bubble("a", data.answer, { meta: meta.join(" - ") });
+        bubble("a", data.answer, { meta: bits.join(" - ") });
       }
     }).catch(function (err) {
       pending.remove();
       bubble("a", "Something went wrong: " + err.message, { handoff: true });
-    }).then(function () { send.disabled = false; box.focus(); });
+    }).then(function () {
+      send.disabled = false;
+      box.disabled = false;
+      atBottom();
+    });
   }
 
   document.getElementById("ask").addEventListener("submit", function (event) {
     event.preventDefault();
     var question = box.value.trim();
+    if (!question) { return; }
     box.value = "";
+    box.style.height = "auto";
     ask(question);
   });
 
@@ -257,6 +315,11 @@ PAGE = """<!doctype html>
       event.preventDefault();
       document.getElementById("ask").dispatchEvent(new Event("submit"));
     }
+  });
+
+  box.addEventListener("input", function () {
+    box.style.height = "auto";
+    box.style.height = Math.min(box.scrollHeight, 132) + "px";
   });
 
   Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (chip) {
@@ -269,13 +332,13 @@ PAGE = """<!doctype html>
   document.getElementById("connect").addEventListener("click", function () {
     var url = document.getElementById("dburl").value.trim();
     if (!url) { return; }
-    thread.innerHTML = "";
-    connect(url).then(function () { setStatus("Connected to your database", "ready"); });
+    thread.querySelectorAll(".msg").forEach(function (node) { node.remove(); });
+    connect(url).then(function () { setStatus("ready", "ready"); });
   });
 
   connect("").then(function () {
     var prefill = new URLSearchParams(location.search).get("q");
-    if (prefill) { box.value = prefill; ask(prefill); }
+    if (prefill) { ask(prefill); }
   });
 </script>
 </body>
