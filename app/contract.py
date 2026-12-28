@@ -20,6 +20,9 @@ import uuid
 from . import answer, config, planner, providers, schema_introspect, sqlsafe
 
 MAX_ANSWER_CHARS = 1000
+# /chat must answer inside 30s. Leave room for the response itself, and spend the rest
+# in this order: the plan, the query, a second look, the phrasing, the phrasing retry.
+REPLY_BUDGET_SECONDS = 27.0
 MAX_TURNS = 8
 MAX_SOURCES = 200
 MAX_SESSIONS = 2000
@@ -112,6 +115,11 @@ def connect(payload):
     return 200, {"source_id": source_id}
 
 
+def _left(started):
+    """Seconds of the /chat budget still available."""
+    return REPLY_BUDGET_SECONDS - (time.time() - started)
+
+
 def _history(source_id, session_id):
     with _LOCK:
         return list(_SESSIONS.get((source_id, session_id), []))
@@ -181,7 +189,7 @@ def chat(payload):
     # A lookup that finds nothing is usually the wrong column, not a missing row: give the
     # model one chance to reconsider before we answer with a zero. Counting questions are
     # excluded, because a real zero is a real answer there.
-    if _looks_empty(result) and not _COUNTING.search(message):
+    if _looks_empty(result) and not _COUNTING.search(message) and _left(started) > 14:
         retry = None
         try:
             retry = planner.plan(message, schema, provider, history,
@@ -213,7 +221,9 @@ def chat(payload):
         return 200, {"answer": reply, "handoff": True}
 
     # Compose, then verify every number and name against the rows. One retry, then hand off.
-    text, status = answer.checked(message, result, provider)
+    text, status = answer.checked(message, result, provider,
+                                  allow_model=_left(started) > 11,
+                                  allow_retry=_left(started) > 17)
     reply = _plain(text) if text else ""
     if not reply:
         reply = _plain(HANDOFF_LINE)

@@ -33,6 +33,10 @@ _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _NAME = re.compile(r"[A-Z][A-Za-z'\u2019\-]{2,}")
 _ID_COLUMN = re.compile(r"(^id$|_id$|^uuid$|^sku$|^code$)", re.IGNORECASE)
 _PRICE_WORDS = ("price", "amount", "cost", "total", "sale", "mrp", "value", "fee")
+_EMPTY_CLAIM = re.compile(
+    r"\b(no matching|no results?|no records?|could not find|couldn't find|cannot find|can't find"
+    r"|not found|does not exist|doesn't exist|no data|unable to find|nothing (found|matches)"
+    r"|not available in (our|the) (records|data|database))\b", re.IGNORECASE)
 _SENTENCE_START = {"i", "the", "a", "an", "if", "we", "you", "that", "this", "it", "there",
                    "yes", "no", "also", "and", "but", "for", "our", "your", "they", "he", "she"}
 
@@ -51,19 +55,30 @@ def compose(question, result, provider=None):
     return deterministic(question, result)
 
 
-def checked(question, result, provider=None):
-    """Compose and verify. Returns (text, status); text is None when nothing is safe to send."""
+def checked(question, result, provider=None, allow_model=True, allow_retry=True):
+    """Compose and verify. Returns (text, status); text is None when nothing is safe to send.
+
+    ``allow_model`` and ``allow_retry`` let the caller spend what is left of the 30-second
+    budget: with no time for a model call the rows are phrased deterministically, which is
+    slower to read but never late and never invented.
+    """
     rows = result.get("rows") or []
     if not rows:
         return None, "no_rows"
+
+    if not allow_model:
+        plain = deterministic(question, result)
+        return (plain, "deterministic") if is_grounded(plain, result) else (None, "ungrounded")
 
     text = compose(question, result, provider)
     if is_grounded(text, result):
         return text, "ok"
 
     invented = _ungrounded(text, result)
-    retry = _model_sentence(question, result, provider,
-                            feedback=", ".join(invented[:5]) or "an invented value")
+    retry = None
+    if allow_retry:
+        retry = _model_sentence(question, result, provider,
+                                feedback=", ".join(invented[:5]) or "an invented value")
     if retry and is_grounded(retry, result):
         return retry, "retried"
 
@@ -107,6 +122,9 @@ def _ungrounded(text, result):
     numbers.add(_norm_number(len(rows)))
 
     bad = []
+    if rows and _EMPTY_CLAIM.search(text):
+        # The rows are right there. A sentence that says otherwise is a confident zero.
+        bad.append("a claim that nothing was found")
     for raw in _NUM.findall(text):
         if _norm_number(raw) not in numbers:
             bad.append(raw)
@@ -165,46 +183,102 @@ def _norm_number(value):
 # --- sentence builders ------------------------------------------------------
 
 def _one_row(columns, row):
-    name = None
-    price = None
-    others = []
-    for column, value in zip(columns, row):
-        if value is None or _ID_COLUMN.search(str(column)):
-            continue
-        low = str(column).lower()
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            if price is None and any(word in low for word in _PRICE_WORDS):
-                price = value
-            else:
-                others.append(_fmt(value))
-        elif name is None:
-            name = _fmt(value)
-        else:
-            others.append(_fmt(value))
+    """Name the thing, then say what the row says about it, in words."""
+    cells = [(str(column), value) for column, value in zip(columns, row)]
+    subject = None
+    for column, value in cells:
+        if value is not None and _ID_COLUMN.search(column) and not _is_text_id(value):
+            subject = "%s %s" % (_human(_identifier_base(column)), _fmt_id(value))
+            break
+    if subject is None:
+        for column, value in cells:
+            if value is not None and isinstance(value, str) and not _ID_COLUMN.search(column):
+                subject = value.strip()
+                break
 
-    parts = [part for part in ([name] if name else []) + others[:3] if part]
-    if price is not None:
-        parts.append("priced at %s" % _fmt(price))
-    if not parts:
+    parts = []
+    for column, value in cells:
+        if value is None or _ID_COLUMN.search(column) or (subject and str(value).strip() == subject):
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool) \
+                and any(word in column.lower() for word in _PRICE_WORDS):
+            parts.append("priced at %s" % _fmt(value))
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            parts.append("%s %s" % (_human(column), _fmt(value)))
+        else:
+            parts.append("%s %s" % (_human(column), _fmt(value)))
+
+    if not subject and not parts:
         return _scalar_sentence(columns[0] if columns else "value", row[0] if row else None)
-    if len(parts) == 1 and price is not None:
-        return "%s." % parts[0]
-    return "%s." % ", ".join(parts)
+    if not subject:
+        return _capitalise(", ".join(parts)) + "."
+    if not parts:
+        return _capitalise(subject) + "."
+    return "%s: %s." % (_capitalise(subject), ", ".join(parts))
 
 
 def _many_rows(columns, rows, total):
+    """Read the options out by name, never the raw grid."""
     label = _label_index(columns, rows)
     if label is None:
-        values = [str(row[0]) for row in rows[:SHOWN_ROWS] if row and row[0] is not None]
-        if not values:
-            return "I found %d matching records." % total
-        return "I found %d matching records, including %s." % (total, " and ".join(values))
-    values = [str(row[label]) for row in rows[:SHOWN_ROWS] if row[label] is not None]
-    if not values:
         return "I found %d matching records." % total
-    if total <= 2:
-        return "I found %d matching records: %s." % (total, " and ".join(values))
-    return "I found %d matching records, including %s." % (total, " and ".join(values[:2]))
+
+    price = _numeric_index(columns, rows)
+    attributes = _attribute_indices(columns, rows, label, price)
+
+    groups = {}
+    order = []
+    for row in rows:
+        if label >= len(row) or row[label] is None:
+            continue
+        key = str(row[label])
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(row)
+
+    if not order:
+        return "I found %d matching records." % total
+
+    # One row per name: a plain list of what was found.
+    if all(len(group) == 1 for group in groups.values()):
+        shown = order[:2]
+        text = "I found %d matching records, including %s" % (total, " and ".join(shown))
+        if total > len(shown):
+            text += ", and others"
+        return _capitalise(text) + "."
+
+    # Several rows per name: say what the options are.
+    parts = []
+    shown_rows = 0
+    for key in order[:2]:
+        group = groups[key]
+        fixed = []
+        for index in attributes:
+            values = {str(row[index]) for row in group if index < len(row) and row[index] is not None}
+            if len(values) == 1:
+                fixed.append(next(iter(values)))
+        details = []
+        for row in group[:3]:
+            bits = []
+            for index in attributes:
+                if index >= len(row) or row[index] is None:
+                    continue
+                if str(row[index]) in fixed:
+                    continue
+                bits.append(str(row[index]))
+            if price is not None and price < len(row) and row[price] is not None:
+                bits.append(_fmt(row[price]))
+            detail = " ".join(bits).strip()
+            if detail and detail not in details:
+                details.append(detail)
+        shown_rows += len(details)
+        head = key if not fixed else "%s (%s)" % (key, ", ".join(fixed))
+        parts.append("%s: %s" % (head, ", ".join(details)) if details else head)
+    text = "; ".join(parts)
+    if total > shown_rows:
+        text += ", and more options"
+    return _capitalise(text) + "."
 
 
 def _label_index(columns, rows):
@@ -212,11 +286,53 @@ def _label_index(columns, rows):
         if _ID_COLUMN.search(str(column)):
             continue
         sample = [row[index] for row in rows[:5] if index < len(row) and row[index] is not None]
-        if not sample:
-            continue
-        if all(isinstance(value, str) for value in sample):
+        if sample and all(isinstance(value, str) for value in sample):
             return index
     return 0 if columns else None
+
+
+def _numeric_index(columns, rows):
+    for index, column in enumerate(columns):
+        sample = [row[index] for row in rows[:5] if index < len(row) and row[index] is not None]
+        if sample and all(_looks_numeric(value) for value in sample):
+            return index
+    return None
+
+
+def _attribute_indices(columns, rows, label, price):
+    found = []
+    for index, column in enumerate(columns):
+        if index in (label, price) or _ID_COLUMN.search(str(column)):
+            continue
+        sample = [row[index] for row in rows[:5] if index < len(row) and row[index] is not None]
+        if sample and all(isinstance(value, str) for value in sample):
+            found.append(index)
+    return found
+
+
+def _fmt_id(value):
+    if isinstance(value, float) and value == int(value):
+        return str(int(value))
+    return str(value)
+
+
+def _identifier_base(column):
+    base = str(column)
+    if base.lower().endswith("_id"):
+        base = base[:-3]
+    return base
+
+
+def _is_text_id(value):
+    return isinstance(value, str) and not value.isdigit()
+
+
+def _human(column):
+    return str(column).replace("_", " ").strip()
+
+
+def _capitalise(text):
+    return text[:1].upper() + text[1:] if text else text
 
 
 def _scalar_sentence(column, value):
@@ -268,9 +384,16 @@ def _looks_numeric(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+_TIME = re.compile(r"^(\d{1,2}:\d{2}):\d{2}$")
+
+
 def _fmt(value):
     if value is None:
         return "none"
+    if isinstance(value, str):
+        match = _TIME.match(value.strip())
+        if match:
+            return match.group(1)
     if isinstance(value, float):
         return ("%.2f" % value).rstrip("0").rstrip(".")
     if isinstance(value, (int,)):

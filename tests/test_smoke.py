@@ -127,6 +127,27 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(status, "deterministic")
         self.assertIn("71,459", text)
 
+    def test_a_claim_that_nothing_was_found_is_caught(self):
+        result = {"columns": ["sale_price"], "rows": [[71459]], "row_count": 1}
+        self.assertFalse(answer.is_grounded("There are no matching records.", result))
+
+    def test_multi_row_answer_groups_by_name(self):
+        result = {"columns": ["product_name", "size", "colour", "sale_price"],
+                  "row_count": 2,
+                  "rows": [["Aurelia Sofa", "3 seater", "Emerald", 71459],
+                           ["Aurelia Sofa", "3 seater", "Navy", 79399]]}
+        text = answer.compose("price of the aurelia 3 seater", result)
+        self.assertIn("71,459", text)
+        self.assertIn("79,399", text)
+        self.assertNotIn("results:", text)
+        self.assertTrue(answer.is_grounded(text, result))
+
+    def test_budget_can_skip_the_model(self):
+        result = {"columns": ["sale_price"], "rows": [[71459]], "row_count": 1}
+        text, status = answer.checked("price", result, _LyingProvider(), allow_model=False)
+        self.assertEqual(status, "deterministic")
+        self.assertIn("71,459", text)
+
     def test_checked_accepts_a_grounded_model_sentence(self):
         result = {"columns": ["price"], "rows": [[71459]], "row_count": 1}
         config.PHRASE_WITH_MODEL = True
