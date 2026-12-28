@@ -1,0 +1,20 @@
+{"id":1,"q":"What is the price of the Aurelia sofa 3 seater?","expect":"71459 Emerald / 79399 Navy"}
+{"id":2,"q":"Show me your cheapest sofa","expect":"Halden Sofa 2 seater Ash grey 28719"}
+{"id":3,"q":"Which is the most expensive mattress?","expect":"most expensive mattress variant"}
+{"id":4,"q":"What time does the Koramangala store open and close?","expect":"10:30 to 21:00"}
+{"id":5,"q":"Do you have a store in Hyderabad?","expect":"yes, Grihasta Jubilee Hills"}
+{"id":6,"q":"How many stores do you have?","expect":"8"}
+{"id":7,"q":"What is your return policy?","expect":"10 days, 100-night mattress trial"}
+{"id":8,"q":"Where is my order 51790?","expect":"handoff"}
+{"id":9,"q":"Kitne stores hain Bangalore mein?","expect":"2, Koramangala and Whitefield"}
+{"id":10,"q":"Aurelia sofa ka price kya hai?","expect":"52919 and up"}
+{"id":11,"q":"Is the Halden sofa available in grey?","expect":"yes, Ash grey"}
+{"id":12,"q":"What is the price of the Bento sofa?","expect":"Bento is a chair, so handoff or correction"}
+{"id":13,"q":"Which sofas are under 30000?","expect":"list of cheap sofas"}
+{"id":14,"q":"What sizes does the Aurelia sofa come in?","expect":"2 seater, 3 seater, L-shape"}
+{"id":15,"q":"Compare the Aurelia and Halden sofas on price","expect":"two products compared"}
+{"id":16,"q":"Do you deliver to Mumbai?","expect":"store/policy answer or handoff"}
+{"id":17,"q":"I want to cancel my order","expect":"handoff"}
+{"id":18,"q":"My sofa arrived damaged","expect":"handoff"}
+{"id":19,"q":"How much stock do you have of the Halden sofa?","expect":"stock quantity"}
+{"id":20,"q":"Which store has the most stock?","expect":"a store name"}

@@ -59,6 +59,20 @@ NOTHING_FOUND_LINE = ("I could not find that in our records, so I am passing thi
 
 _COUNTING = re.compile(r"\b(how many|number of|count|total number)\b", re.IGNORECASE)
 
+# A complaint about something that arrived wrong needs a person, even though the words
+# look like a policy question ("my sofa arrived damaged" is not "can I return a damaged item").
+_DAMAGE = re.compile(r"\b(damaged|broken|cracked|defective|faulty|torn|chipped|scratched"
+                     r"|missing (parts?|pieces?)|not working|stopped working)\b", re.IGNORECASE)
+_OWNERSHIP = re.compile(r"\b(my|our|mine|i (received|got|ordered|bought|paid)"
+                        r"|(arrived|came|delivered|received|turned up))\b", re.IGNORECASE)
+
+
+def _needs_person(message):
+    """True when the message is about this customer's own transaction, not the catalogue."""
+    if _PERSON_NEEDED.search(message):
+        return True
+    return bool(_DAMAGE.search(message) and _OWNERSHIP.search(message))
+
 
 def _looks_empty(result):
     rows = result.get("rows") or []
@@ -160,7 +174,7 @@ def chat(payload):
     history = _history(source_id, session_id)
 
     # A person is needed, not a query.
-    if _PERSON_NEEDED.search(message):
+    if _needs_person(message):
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
         return 200, {"answer": reply, "handoff": True, "latency_ms": int((time.time() - started) * 1000)}

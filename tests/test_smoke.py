@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app import api, answer, config, planner, providers, schema_introspect, sqlsafe  # noqa: E402
+from app import api, answer, config, contract, planner, providers, schema_introspect, sqlsafe  # noqa: E402
 from scripts import make_demo_db  # noqa: E402
 
 DB = "/tmp/ekam-test.db"
@@ -157,6 +157,21 @@ class AnswerTests(unittest.TestCase):
             config.PHRASE_WITH_MODEL = False
         self.assertEqual(status, "ok")
         self.assertIn("71,459", text)
+
+
+class HandoffTests(unittest.TestCase):
+    def test_a_damaged_delivery_needs_a_person(self):
+        for message in ("My sofa arrived damaged", "the chair came broken",
+                        "I received a faulty mattress", "my table is scratched"):
+            self.assertTrue(contract._needs_person(message), message)
+
+    def test_a_policy_question_about_damage_is_still_answerable(self):
+        for message in ("What is your return policy?", "What is the return window?",
+                        "Do you have a store in Hyderabad?", "What is the price of the Bento sofa?"):
+            self.assertFalse(contract._needs_person(message), message)
+
+    def test_cancelling_my_own_order_needs_a_person(self):
+        self.assertTrue(contract._needs_person("I want to cancel my order"))
 
 
 class HandlerTests(unittest.TestCase):
