@@ -69,8 +69,10 @@ def handle(payload):
 
     plan = None
     provider = None
+    only = payload.get("provider") if isinstance(payload, dict) else None
     try:
-        provider = providers.build_chain()
+        # {"provider": "meta"} pins one provider, so a fallback can be proved rather than assumed.
+        provider = providers.build_chain([str(only)]) if only else providers.build_chain()
         plan = planner.plan(request["question"], schema, provider, request["history"])
     except (providers.ProviderError, planner.PlanError) as exc:
         try:
@@ -131,4 +133,5 @@ def _error(message, started, status="error", sql=None):
 def health():
     info = providers.describe()
     return {"status": "ok", "provider": info["provider"], "model": info["model"],
-            "key_present": info["key_present"], "default_db": bool(config.DEFAULT_DB_URL)}
+            "key_present": info["key_present"], "default_db": bool(config.DEFAULT_DB_URL),
+            "chain": info["chain"]}

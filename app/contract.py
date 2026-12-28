@@ -237,4 +237,7 @@ def chat(payload):
     _remember(source_id, session_id, message, reply)
     print("chat %s/%s: %dms %s [%s]" % (source_id, session_id, int((time.time() - started) * 1000),
                                         (plan.get("sql") or "")[:80], status), flush=True)
-    return 200, {"answer": reply, "handoff": False, "latency_ms": int((time.time() - started) * 1000)}
+    return 200, {"answer": reply, "handoff": False,
+                 "latency_ms": int((time.time() - started) * 1000),
+                 "provider": plan.get("provider", ""),
+                 "switch_reason": getattr(plan.get("provider_object"), "last_reason", None)}
