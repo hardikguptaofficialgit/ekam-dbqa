@@ -7,11 +7,11 @@ import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import api, config
+from . import api, config, contract
 
 POST_PATHS = {"/", "/ask", "/answer", "/chat", "/query", "/message", "/api", "/api/ask", "/api/answer",
               "/api/chat", "/api/query", "/api/v1/ask", "/api/v1/chat", "/v1/ask", "/v1/chat",
-              "/v1/chat/completions", "/bot", "/support"}
+              "/v1/chat/completions", "/bot", "/support", "/connect"}
 GET_PATHS = {"/", "/health", "/healthz", "/status"}
 
 
@@ -51,6 +51,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, {"error": "invalid JSON body: %s" % exc})
             return
         try:
+            # The organisers' published contract: POST /connect, then POST /chat with source_id.
+            if path == "/connect":
+                status, result = contract.connect(payload)
+                self._send(status, result)
+                return
+            if path == "/chat" and isinstance(payload, dict) and payload.get("source_id"):
+                status, result = contract.chat(payload)
+                self._send(status, result)
+                return
             result = api.handle(payload)
         except Exception as exc:  # noqa: BLE001 - never drop a request without an answer
             result = {"answer": "Internal error: %s" % exc, "response": "Internal error: %s" % exc,
