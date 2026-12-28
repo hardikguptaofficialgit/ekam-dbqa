@@ -81,7 +81,9 @@ def connect(payload):
     db_url = db_url.strip()
     started = time.time()
     try:
-        schema = schema_introspect.introspect(db_url)
+        # The brief gives /connect 60s. Stop paying for counts and samples at 45s
+        # so the reply always lands in time, even on a large schema.
+        schema = schema_introspect.introspect(db_url, max_tables=50, deadline_seconds=45)
     except Exception as exc:  # noqa: BLE001 - the caller gets a readable error, not a stack trace
         return 400, {"error": "could not read the database schema: %s" % str(exc)[:300]}
     if not schema.tables:

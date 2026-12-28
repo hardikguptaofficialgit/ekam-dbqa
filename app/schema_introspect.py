@@ -5,6 +5,7 @@ schema and reason over it, not rely on hand-written SQL for one database.
 """
 import re
 import sqlite3
+import time
 from dataclasses import dataclass, field
 
 from . import config
@@ -89,22 +90,33 @@ def connect(db_url):
     except ImportError as exc:  # pragma: no cover
         raise RuntimeError("psycopg2 is required for postgres databases") from exc
     conn = psycopg2.connect(url, connect_timeout=10)
+    # Introspection only reads, but COUNT(*) on a huge table is slow. Cap each
+    # statement so one table cannot eat the whole /connect budget.
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SET statement_timeout = 8000")
+        conn.commit()
+    except Exception:  # noqa: BLE001 - a driver that refuses the setting is not fatal
+        conn.rollback()
     return conn, "postgresql"
 
 
-def introspect(db_url, include_samples=True, max_tables=60):
+def introspect(db_url, include_samples=True, max_tables=60, deadline_seconds=None):
+    """Read a schema. Given a deadline, later tables keep their columns but lose row
+    counts and samples, so /connect always answers inside its time budget."""
+    deadline = None if not deadline_seconds else time.time() + deadline_seconds
     conn, dialect = connect(db_url)
     try:
         if dialect == "sqlite":
-            schema = _introspect_sqlite(conn, include_samples, max_tables)
+            schema = _introspect_sqlite(conn, include_samples, max_tables, deadline)
         else:
-            schema = _introspect_postgres(conn, include_samples, max_tables)
+            schema = _introspect_postgres(conn, include_samples, max_tables, deadline)
     finally:
         conn.close()
     return schema
 
 
-def _introspect_sqlite(conn, include_samples, max_tables):
+def _introspect_sqlite(conn, include_samples, max_tables, deadline=None):
     cur = conn.cursor()
     names = [row[0] for row in cur.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
@@ -119,14 +131,15 @@ def _introspect_sqlite(conn, include_samples, max_tables):
             for col in table.columns:
                 if col.name == fk[3]:
                     col.references = target
-        table.row_count = _scalar(cur, "SELECT COUNT(*) FROM %s" % _quote(name))
-        if include_samples:
-            table.samples = _samples(cur, name, [c.name for c in table.columns])
+        if deadline is None or time.time() < deadline:
+            table.row_count = _scalar(cur, "SELECT COUNT(*) FROM %s" % _quote(name))
+            if include_samples:
+                table.samples = _samples(cur, name, [c.name for c in table.columns])
         schema.tables.append(table)
     return schema
 
 
-def _introspect_postgres(conn, include_samples, max_tables):
+def _introspect_postgres(conn, include_samples, max_tables, deadline=None):
     cur = conn.cursor()
     cur.execute("""
         SELECT table_name FROM information_schema.tables
@@ -169,9 +182,10 @@ def _introspect_postgres(conn, include_samples, max_tables):
             for col in table.columns:
                 if col.name == col_name:
                     col.references = "%s.%s" % (target_table, target_col)
-        table.row_count = _scalar(cur, "SELECT COUNT(*) FROM %s" % _quote(name))
-        if include_samples:
-            table.samples = _samples(cur, name, [c.name for c in table.columns])
+        if deadline is None or time.time() < deadline:
+            table.row_count = _scalar(cur, "SELECT COUNT(*) FROM %s" % _quote(name))
+            if include_samples:
+                table.samples = _samples(cur, name, [c.name for c in table.columns])
         schema.tables.append(table)
     return schema
 
