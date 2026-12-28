@@ -19,6 +19,10 @@ Rules:
 - The SQL dialect is given; write for that dialect only.
 - For "cheapest", "most expensive", "how many", "total" and similar, use ORDER BY, COUNT or SUM.
 - Prefer a small, precise result set. Add LIMIT only when the question asks for a list.
+- When the customer names a place, work out which column really holds it: a store can be called
+  "Grihasta Saket" while its city column says "New Delhi". Match the place against the most
+  specific text column, and prefer a name column when the value looks like a branch name.
+- Select the columns a person needs to read the answer (name, size, colour, price), not only a number.
 - Never write data. SELECT or WITH only.
 
 Reply with JSON and nothing else:
@@ -69,10 +73,10 @@ def parse_reply(text):
     return {"sql": sql.strip(), "reasoning": str(data.get("reasoning", ""))[:400]}
 
 
-def plan(question, schema, provider=None, history=None):
+def plan(question, schema, provider=None, history=None, first_feedback=None):
     """One model call plus one repair attempt. Returns {sql, reasoning, attempts}."""
     provider = provider or providers.build_chain()
-    feedback = None
+    feedback = first_feedback
     last_error = None
     for attempt in range(2):
         prompt = build_prompt(schema, question, history, feedback)

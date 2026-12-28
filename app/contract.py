@@ -51,6 +51,18 @@ HANDOFF_LINE = ("I want to make sure you get the right answer on this, so I am p
                 "member of our team. Someone will get back to you shortly.")
 
 
+_COUNTING = re.compile(r"\b(how many|number of|count|total number)\b", re.IGNORECASE)
+
+
+def _looks_empty(result):
+    rows = result.get("rows") or []
+    if not rows:
+        return True
+    if len(rows) == 1 and len(rows[0]) == 1 and rows[0][0] in (0, 0.0, None, "0"):
+        return True
+    return False
+
+
 def _plain(text, limit=MAX_ANSWER_CHARS):
     """Plain text, one line, no markdown, hard character cap."""
     text = (text or "").strip()
@@ -162,6 +174,27 @@ def chat(payload):
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
         return 200, {"answer": reply, "handoff": True}
+
+    # A lookup that finds nothing is usually the wrong column, not a missing row: give the
+    # model one chance to reconsider before we answer with a zero. Counting questions are
+    # excluded, because a real zero is a real answer there.
+    if _looks_empty(result) and not _COUNTING.search(message):
+        retry = None
+        try:
+            retry = planner.plan(message, schema, provider, history,
+                                 first_feedback="That query returned no rows, or a single zero. "
+                                                "A filter may be matching the wrong column, or the "
+                                                "value may live in another table. Check the schema "
+                                                "again and write a different statement.")
+        except Exception:  # noqa: BLE001 - the first answer stands if the retry fails
+            retry = None
+        if retry:
+            try:
+                retry_result = sqlsafe.run(source["db_url"], retry["sql"])
+                if not _looks_empty(retry_result):
+                    result, plan = retry_result, retry
+            except Exception:  # noqa: BLE001
+                pass
 
     text = answer.compose(message, result, provider)
     reply = _plain(text)
