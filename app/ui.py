@@ -1,9 +1,26 @@
 """The page a person opens: ask the database a question and read the answer.
 
-Deliberately one file and no build step. It talks to the same two endpoints the
-grader uses (/connect and /chat), so what someone tries here is what gets scored.
-Light, clay, no borders, big type, made for a 390-wide phone first.
+Claymorphism: soft, puffy, light, no borders anywhere. Built for a 390-wide phone
+first. It talks to the same two endpoints the grader uses (/connect and /chat), so
+what someone tries here is exactly what gets scored.
 """
+
+LOGO = """<svg class="logo" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="Ekam">
+  <defs>
+    <linearGradient id="clay" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#e7926c"/>
+      <stop offset="0.55" stop-color="#d07450"/>
+      <stop offset="1" stop-color="#b1502d"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="45" height="45" rx="16" fill="url(#clay)"/>
+  <rect x="5.5" y="5.5" width="37" height="37" rx="12.5" fill="#ffffff" opacity="0.13"/>
+  <path d="M15 19.5c0-2.5 2-4.5 4.5-4.5h9c2.5 0 4.5 2 4.5 4.5v6.5c0 2.5-2 4.5-4.5 4.5h-6.2l-4.1 3.3c-.6.5-1.4 0-1.4-.7v-2.9c-1.1-.6-1.8-1.8-1.8-3.2z"
+        fill="#fff8f2" opacity="0.96"/>
+  <circle cx="19.5" cy="22.8" r="1.7" fill="#c2694a"/>
+  <circle cx="24" cy="22.8" r="1.7" fill="#c2694a"/>
+  <circle cx="28.5" cy="22.8" r="1.7" fill="#c2694a"/>
+</svg>"""
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -11,93 +28,121 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ekam - ask the store database</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='16' fill='%23c2694a'/%3E%3Ccircle cx='19' cy='23' r='2' fill='%23fff8f2'/%3E%3Ccircle cx='24' cy='23' r='2' fill='%23fff8f2'/%3E%3Ccircle cx='29' cy='23' r='2' fill='%23fff8f2'/%3E%3C/svg%3E">
 <style>
   :root {
-    --cream: #f7f1e8;
-    --card: #fffdf9;
-    --ink: #2c2420;
-    --muted: #8a7a6d;
+    --cream: #f4ece2;
+    --cream-deep: #ece0d2;
+    --ink: #33261f;
+    --muted: #8d7a6c;
     --clay: #c2694a;
-    --clay-deep: #a9512f;
-    --clay-soft: #f0d9cd;
-    --sage: #6f8f6a;
+    --clay-deep: #a44e30;
+    --clay-light: #e7926c;
+    --clay-soft: #f2d8c9;
+    --sage: #7d9a72;
+    --lift: 10px 10px 24px rgba(163, 126, 104, 0.28), -8px -8px 20px rgba(255, 255, 255, 0.92);
+    --lift-sm: 6px 6px 14px rgba(163, 126, 104, 0.22), -5px -5px 12px rgba(255, 255, 255, 0.9);
+    --press: inset 4px 4px 10px rgba(163, 126, 104, 0.28), inset -4px -4px 10px rgba(255, 255, 255, 0.85);
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
   body {
-    background: var(--cream);
+    background:
+      radial-gradient(120% 80% at 15% -10%, #fbf5ee 0%, rgba(251,245,238,0) 60%),
+      radial-gradient(100% 70% at 110% 0%, #f7ded0 0%, rgba(247,222,208,0) 55%),
+      var(--cream);
     color: var(--ink);
-    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
-    padding: 22px 18px 40px;
+    padding: 26px 18px 44px;
+    min-height: 100vh;
   }
   .wrap { max-width: 620px; margin: 0 auto; }
-  header { margin-bottom: 18px; }
-  .mark { display: flex; align-items: center; gap: 10px; }
-  .dot { width: 30px; height: 30px; border-radius: 12px; background: var(--clay); }
-  h1 { font-size: 30px; line-height: 1.1; letter-spacing: -0.02em; margin: 0; font-weight: 700; }
-  .sub { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
+  header { margin-bottom: 20px; }
+  .mark { display: flex; align-items: center; gap: 13px; }
+  .logo { filter: drop-shadow(4px 6px 10px rgba(163, 110, 84, 0.34)); flex: 0 0 auto; }
+  h1 { font-size: 31px; line-height: 1; letter-spacing: -0.025em; margin: 0; font-weight: 800; }
+  .tagline { color: var(--muted); font-size: 14px; margin: 3px 0 0; letter-spacing: 0.01em; }
+  .sub { color: #6f5f54; font-size: 16px; margin: 16px 0 0; max-width: 34ch; }
   .status {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: var(--clay-soft); color: var(--clay-deep);
-    border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600;
-    margin-top: 14px;
+    display: inline-flex; align-items: center; gap: 9px;
+    background: var(--cream); color: var(--clay-deep);
+    border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700;
+    margin-top: 16px; box-shadow: var(--press);
   }
-  .status .pip { width: 8px; height: 8px; border-radius: 50%; background: var(--clay); }
-  .status.ready { background: #e5ecdf; color: #4a6644; }
-  .status.ready .pip { background: var(--sage); }
-  .status.bad { background: #f6dcd6; color: #97331b; }
-  .status.bad .pip { background: #c0392b; }
-  .thread { display: flex; flex-direction: column; gap: 12px; margin: 22px 0 6px; }
-  .msg { max-width: 92%; padding: 14px 16px; border-radius: 20px; font-size: 17px; }
-  .msg.q { align-self: flex-end; background: var(--clay); color: #fff7f1; border-bottom-right-radius: 8px; }
-  .msg.a { align-self: flex-start; background: var(--card); border-bottom-left-radius: 8px;
-           box-shadow: 0 6px 18px rgba(120, 90, 70, 0.08); }
-  .msg.a.handoff { background: #fbf3e6; }
-  .tag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
-         color: var(--clay-deep); background: var(--clay-soft); border-radius: 999px;
-         padding: 4px 10px; margin-bottom: 8px; }
-  .meta { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 18px; }
+  .status .pip { width: 9px; height: 9px; border-radius: 50%; background: var(--clay);
+                 box-shadow: 0 0 0 4px rgba(194, 105, 74, 0.18); }
+  .status.ready { color: #4f6a48; }
+  .status.ready .pip { background: var(--sage); box-shadow: 0 0 0 4px rgba(125, 154, 114, 0.2); }
+  .status.bad { color: #9a3320; }
+  .status.bad .pip { background: #c0392b; box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.18); }
+  .thread { display: flex; flex-direction: column; gap: 14px; margin: 26px 0 8px; }
+  .msg { max-width: 92%; padding: 16px 18px; border-radius: 24px; font-size: 17px; }
+  .msg.q {
+    align-self: flex-end; color: #fff8f3; border-bottom-right-radius: 10px;
+    background: linear-gradient(145deg, var(--clay-light), var(--clay-deep));
+    box-shadow: 8px 10px 22px rgba(163, 90, 62, 0.34), inset 1px 1px 0 rgba(255,255,255,0.35);
+  }
+  .msg.a {
+    align-self: flex-start; background: var(--cream); border-bottom-left-radius: 10px;
+    box-shadow: var(--lift);
+  }
+  .msg.a.handoff { background: #fbf1e2; }
+  .tag { display: inline-block; font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em;
+         text-transform: uppercase; color: var(--clay-deep); background: rgba(194, 105, 74, 0.14);
+         border-radius: 999px; padding: 5px 11px; margin-bottom: 9px; }
+  .meta { font-size: 12.5px; color: var(--muted); margin-top: 9px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 9px; margin: 10px 0 20px; }
   .chip {
-    background: var(--card); color: var(--clay-deep); border: 0; border-radius: 999px;
-    padding: 10px 14px; font-size: 15px; font-weight: 600; cursor: pointer;
-    box-shadow: 0 4px 14px rgba(120, 90, 70, 0.07);
+    background: var(--cream); color: var(--clay-deep); border: 0; border-radius: 999px;
+    padding: 11px 15px; font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: var(--lift-sm);
   }
-  .chip:active { transform: scale(0.98); }
-  form.ask { display: flex; gap: 10px; align-items: flex-end; }
+  .chip:active { box-shadow: var(--press); }
+  form.ask { display: flex; gap: 12px; align-items: flex-end; }
   textarea {
-    flex: 1; min-height: 66px; max-height: 140px; resize: none; border: 0; border-radius: 18px;
-    padding: 16px 18px; font: inherit; color: var(--ink); background: var(--card);
-    box-shadow: 0 6px 18px rgba(120, 90, 70, 0.08); outline: none;
+    flex: 1; min-height: 68px; max-height: 150px; resize: none; border: 0; border-radius: 22px;
+    padding: 18px 19px; font: inherit; color: var(--ink); background: var(--cream);
+    box-shadow: var(--press); outline: none;
   }
-  textarea::placeholder { color: #b3a396; }
+  textarea::placeholder { color: #b7a396; }
   button.send {
-    border: 0; border-radius: 18px; background: var(--clay); color: #fff7f1;
-    font: inherit; font-weight: 700; padding: 16px 20px; cursor: pointer;
-    box-shadow: 0 8px 20px rgba(194, 105, 74, 0.28);
+    border: 0; border-radius: 22px; color: #fff8f3; font: inherit; font-weight: 800;
+    padding: 18px 21px; cursor: pointer;
+    background: linear-gradient(145deg, var(--clay-light), var(--clay-deep));
+    box-shadow: 8px 10px 22px rgba(163, 90, 62, 0.34), inset 1px 1px 0 rgba(255,255,255,0.35);
   }
+  button.send:active { transform: translateY(1px); }
   button.send[disabled] { opacity: 0.45; box-shadow: none; }
-  details { margin-top: 26px; }
-  summary { cursor: pointer; color: var(--muted); font-size: 15px; font-weight: 600; list-style: none; }
+  details { margin-top: 30px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 15px; font-weight: 700; list-style: none; }
   summary::-webkit-details-marker { display: none; }
-  .dbrow { display: flex; gap: 8px; margin-top: 12px; }
+  summary::after { content: " +"; color: var(--clay); }
+  details[open] summary::after { content: " -"; }
+  .dbrow { display: flex; gap: 10px; margin-top: 14px; }
   .dbrow input {
-    flex: 1; border: 0; border-radius: 16px; padding: 14px 16px; font: inherit; font-size: 15px;
-    background: var(--card); box-shadow: 0 6px 18px rgba(120, 90, 70, 0.08); outline: none;
+    flex: 1; border: 0; border-radius: 18px; padding: 15px 17px; font: inherit; font-size: 15px;
+    background: var(--cream); box-shadow: var(--press); outline: none; color: var(--ink);
   }
-  .dbrow button { border: 0; border-radius: 16px; background: var(--clay-soft); color: var(--clay-deep);
-                  font: inherit; font-weight: 700; padding: 14px 16px; cursor: pointer; }
-  .hint { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
-  footer { color: var(--muted); font-size: 13px; margin-top: 34px; }
+  .dbrow button { border: 0; border-radius: 18px; background: var(--clay-soft); color: var(--clay-deep);
+                  font: inherit; font-weight: 800; padding: 15px 17px; cursor: pointer;
+                  box-shadow: var(--lift-sm); }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 12px 0 0; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 38px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="mark"><div class="dot"></div><h1>Ekam</h1></div>
-    <p class="sub">Ask a store database a question. Answers come from its rows, and a person
-      takes over when the data cannot answer.</p>
+    <div class="mark">
+      __LOGO__
+      <div>
+        <h1>Ekam</h1>
+        <p class="tagline">ask the store database</p>
+      </div>
+    </div>
+    <p class="sub">Answers come from the rows themselves, and a person takes over when the data
+      cannot answer.</p>
     <div class="status" id="status"><span class="pip"></span><span id="statusText">Connecting to the practice database...</span></div>
   </header>
 
@@ -194,12 +239,14 @@ PAGE = """<!doctype html>
       body: JSON.stringify({ source_id: sourceId, session_id: sessionId, message: question })
     }).then(function (r) { return r.json(); }).then(function (data) {
       pending.remove();
-      var seconds = data.latency_ms ? (data.latency_ms / 1000).toFixed(1) + "s" : null;
+      var seconds = data.latency_ms >= 200 ? (data.latency_ms / 1000).toFixed(1) + "s" : null;
+      var meta = [];
+      if (seconds) { meta.push("answered in " + seconds); }
+      if (data.provider) { meta.push(data.provider); }
       if (data.handoff) {
-        bubble("a", data.answer, { handoff: true, tag: "Passed to a person",
-                                   meta: seconds ? "answered in " + seconds : null });
+        bubble("a", data.answer, { handoff: true, tag: "Passed to a person", meta: meta.join(" - ") });
       } else {
-        bubble("a", data.answer, { meta: seconds ? "answered in " + seconds : null });
+        bubble("a", data.answer, { meta: meta.join(" - ") });
       }
     }).catch(function (err) {
       pending.remove();
@@ -243,3 +290,5 @@ PAGE = """<!doctype html>
 </body>
 </html>
 """
+
+PAGE = PAGE.replace("__LOGO__", LOGO)
