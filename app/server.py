@@ -7,7 +7,7 @@ import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import api, config, contract
+from . import api, config, contract, ui
 
 POST_PATHS = {"/", "/ask", "/answer", "/chat", "/query", "/message", "/api", "/api/ask", "/api/answer",
               "/api/chat", "/api/query", "/api/v1/ask", "/api/v1/chat", "/v1/ask", "/v1/chat",
@@ -32,6 +32,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802 - http.server API
         path = self.path.split("?")[0].rstrip("/") or "/"
+        wants_html = "text/html" in (self.headers.get("Accept") or "")
+        if path in ("/", "/demo", "/app") and wants_html:
+            self._send_html(200, ui.PAGE)
+            return
         if path in GET_PATHS:
             self._send(200, api.health())
         else:
@@ -66,6 +70,16 @@ class Handler(BaseHTTPRequestHandler):
                       "error": str(exc)}
         status = 400 if result.get("status") == "bad_request" else 200
         self._send(status, result)
+
+    def _send_html(self, status, html):
+        body = html.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self._cors()
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _send(self, status, payload):
         body = json.dumps(payload, default=str).encode("utf-8")

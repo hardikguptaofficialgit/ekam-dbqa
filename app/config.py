@@ -41,7 +41,14 @@ LLM_RATE_LIMIT_WAIT = float(_env("LLM_RATE_LIMIT_WAIT", "1.5"))
 PHRASE_WITH_MODEL = _env("PHRASE_WITH_MODEL", "0") == "1"
 
 # --- database --------------------------------------------------------------
-DEFAULT_DB_URL = _env("DEFAULT_DB_URL", "")
+def _bundled_practice_db():
+    """The practice dataset that ships with the image, so the page works with nothing pasted."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "demo", "practice.db")
+    return path if os.path.exists(path) else ""
+
+
+DEFAULT_DB_URL = _env("DEFAULT_DB_URL", "") or _bundled_practice_db()
 SQL_TIMEOUT_MS = int(_env("SQL_TIMEOUT_MS", "8000"))
 MAX_ROWS = int(_env("MAX_ROWS", "200"))
 SAMPLE_ROWS = int(_env("SAMPLE_ROWS", "2"))

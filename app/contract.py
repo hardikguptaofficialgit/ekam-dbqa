@@ -95,6 +95,9 @@ def connect(payload):
         return 400, {"error": "body must be a JSON object"}
     db_url = payload.get("db_url") or payload.get("database_url") or payload.get("dsn")
     if not isinstance(db_url, str) or not db_url.strip():
+        # The page asks for nothing: it means the practice database that ships with the image.
+        db_url = config.DEFAULT_DB_URL
+    if not db_url:
         return 400, {"error": "db_url is required"}
     db_url = db_url.strip()
     started = time.time()
@@ -160,7 +163,7 @@ def chat(payload):
     if _PERSON_NEEDED.search(message):
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
-        return 200, {"answer": reply, "handoff": True}
+        return 200, {"answer": reply, "handoff": True, "latency_ms": int((time.time() - started) * 1000)}
 
     schema = source["schema"]
     plan = None
@@ -177,14 +180,14 @@ def chat(payload):
     if not plan:
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
-        return 200, {"answer": reply, "handoff": True}
+        return 200, {"answer": reply, "handoff": True, "latency_ms": int((time.time() - started) * 1000)}
 
     try:
         result = sqlsafe.run(source["db_url"], plan["sql"])
     except Exception:  # noqa: BLE001 - a broken query is a handoff, never a made-up answer
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
-        return 200, {"answer": reply, "handoff": True}
+        return 200, {"answer": reply, "handoff": True, "latency_ms": int((time.time() - started) * 1000)}
 
     # A lookup that finds nothing is usually the wrong column, not a missing row: give the
     # model one chance to reconsider before we answer with a zero. Counting questions are
@@ -211,14 +214,14 @@ def chat(payload):
     if _looks_empty(result) and not _COUNTING.search(message):
         reply = _plain(NOTHING_FOUND_LINE)
         _remember(source_id, session_id, message, reply)
-        return 200, {"answer": reply, "handoff": True}
+        return 200, {"answer": reply, "handoff": True, "latency_ms": int((time.time() - started) * 1000)}
 
     # The keyword planner has no idea what the question asked for, only which table looks
     # closest. A listing from it is noise, so it hands off; a count or a single row stands.
     if plan.get("degraded") and len(result.get("rows") or []) > 1:
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
-        return 200, {"answer": reply, "handoff": True}
+        return 200, {"answer": reply, "handoff": True, "latency_ms": int((time.time() - started) * 1000)}
 
     # Compose, then verify every number and name against the rows. One retry, then hand off.
     text, status = answer.checked(message, result, provider,
@@ -229,9 +232,9 @@ def chat(payload):
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
         print("chat %s/%s: handoff (%s)" % (source_id, session_id, status), flush=True)
-        return 200, {"answer": reply, "handoff": True}
+        return 200, {"answer": reply, "handoff": True, "latency_ms": int((time.time() - started) * 1000)}
 
     _remember(source_id, session_id, message, reply)
     print("chat %s/%s: %dms %s [%s]" % (source_id, session_id, int((time.time() - started) * 1000),
                                         (plan.get("sql") or "")[:80], status), flush=True)
-    return 200, {"answer": reply, "handoff": False}
+    return 200, {"answer": reply, "handoff": False, "latency_ms": int((time.time() - started) * 1000)}
