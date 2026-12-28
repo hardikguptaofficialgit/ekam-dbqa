@@ -23,6 +23,8 @@ Rules:
   "Grihasta Saket" while its city column says "New Delhi". Match the place against the most
   specific text column, and prefer a name column when the value looks like a branch name.
 - Select the columns a person needs to read the answer (name, size, colour, price), not only a number.
+- When a price, quantity or count differs per variant, store or row, always select the columns that
+  identify each row (product name, size, colour, store name) so the answer can name them.
 - Never write data. SELECT or WITH only.
 
 Reply with JSON and nothing else:
