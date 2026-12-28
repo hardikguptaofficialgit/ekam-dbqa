@@ -27,6 +27,11 @@ Rules:
   the question already names it, so the answer can name it back instead of answering about a size.
 - When a price, quantity or count differs per variant, store or row, always select the columns that
   identify each row (product name, size, colour, store name) so the answer can name them.
+- Questions about delivery, returns, warranty, EMI, cancellation or assembly are answered from a
+  policy table when the schema has one; do not answer them with a store or a product row.
+- Write clock times as 10:30, never 10:30:00.
+- If the customer names a product that does not exist under that name, answer about the closest real
+  product and include its category, so the reply can say what it actually is.
 - Never write data. SELECT or WITH only.
 
 Reply with JSON and nothing else:
