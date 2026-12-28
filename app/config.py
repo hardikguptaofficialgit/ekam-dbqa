@@ -49,6 +49,19 @@ def _bundled_practice_db():
 
 
 DEFAULT_DB_URL = _env("DEFAULT_DB_URL", "") or _bundled_practice_db()
+
+
+def _bundled_video():
+    """The demo video, served inline so a judge can click and watch it."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for relative in ("media/ekam-demo.mp4", "demo/ekam-demo.mp4"):
+        path = os.path.join(root, relative)
+        if os.path.exists(path):
+            return path
+    return ""
+
+
+DEMO_VIDEO_PATH = _env("DEMO_VIDEO_PATH", "") or _bundled_video()
 SQL_TIMEOUT_MS = int(_env("SQL_TIMEOUT_MS", "8000"))
 MAX_ROWS = int(_env("MAX_ROWS", "200"))
 SAMPLE_ROWS = int(_env("SAMPLE_ROWS", "2"))

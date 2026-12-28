@@ -9,6 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY demo/practice.db ./demo/practice.db
+COPY media/ekam-demo.mp4 ./media/ekam-demo.mp4
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

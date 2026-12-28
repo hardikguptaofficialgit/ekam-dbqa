@@ -33,6 +33,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802 - http.server API
         path = self.path.split("?")[0].rstrip("/") or "/"
         wants_html = "text/html" in (self.headers.get("Accept") or "")
+        if path in ("/demo.mp4", "/demo-video", "/media/ekam-demo.mp4"):
+            self._send_video(config.DEMO_VIDEO_PATH)
+            return
         if path in ("/", "/demo", "/app") and wants_html:
             self._send_html(200, ui.PAGE)
             return
@@ -70,6 +73,48 @@ class Handler(BaseHTTPRequestHandler):
                       "error": str(exc)}
         status = 400 if result.get("status") == "bad_request" else 200
         self._send(status, result)
+
+    def _send_video(self, path):
+        """Serve the demo video inline, with the byte ranges a browser player asks for."""
+        import os
+        if not os.path.exists(path):
+            self._send(404, {"error": "no demo video in this build"})
+            return
+        size = os.path.getsize(path)
+        start, end = 0, size - 1
+        header = self.headers.get("Range") or ""
+        partial = False
+        if header.startswith("bytes="):
+            piece = header.split("=", 1)[1].split(",")[0]
+            first, _, last = piece.partition("-")
+            try:
+                if first:
+                    start = int(first)
+                    end = int(last) if last else size - 1
+                elif last:
+                    start = max(0, size - int(last))
+                partial = True
+            except ValueError:
+                start, end = 0, size - 1
+        end = min(end, size - 1)
+        length = max(0, end - start + 1)
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if partial:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self._cors()
+        self.end_headers()
+        with open(path, "rb") as handle:
+            handle.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = handle.read(min(65536, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
 
     def _send_html(self, status, html):
         body = html.encode("utf-8")
