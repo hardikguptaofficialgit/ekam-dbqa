@@ -84,11 +84,14 @@ def handle(payload):
     except (sqlsafe.UnsafeSQL, Exception) as exc:
         return _error("query failed: %s" % exc, started, sql=plan.get("sql"))
 
-    text = answer.compose(request["question"], result, provider)
-    return _success(text, result, plan, request, started)
+    text, status = answer.checked(request["question"], result, provider)
+    if not text:
+        text = ("I could not answer that reliably from the database, so I am passing it to a "
+                "person who can check it.")
+    return _success(text, result, plan, request, started, status)
 
 
-def _success(text, result, plan, request, started):
+def _success(text, result, plan, request, started, status="ok"):
     return {
         "answer": text,
         "response": text,
@@ -102,6 +105,8 @@ def _success(text, result, plan, request, started):
         "switch_reason": getattr(plan.get("provider_object"), "last_reason", None),
         "provider_attempts": getattr(plan.get("provider_object"), "attempts", None),
         "degraded": plan.get("degraded"),
+        "answer_status": status,
+        "handoff": status in ("no_rows", "ungrounded"),
         "session_id": request.get("session_id"),
         "latency_ms": int((time.time() - started) * 1000),
         "error": None,

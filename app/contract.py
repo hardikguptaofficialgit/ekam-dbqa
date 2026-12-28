@@ -50,6 +50,9 @@ _PERSON_NEEDED = re.compile(
 HANDOFF_LINE = ("I want to make sure you get the right answer on this, so I am passing it to a "
                 "member of our team. Someone will get back to you shortly.")
 
+NOTHING_FOUND_LINE = ("I could not find that in our records, so I am passing this to a member of "
+                      "our team who can check it for you.")
+
 
 _COUNTING = re.compile(r"\b(how many|number of|count|total number)\b", re.IGNORECASE)
 
@@ -196,14 +199,29 @@ def chat(payload):
             except Exception:  # noqa: BLE001
                 pass
 
-    text = answer.compose(message, result, provider)
-    reply = _plain(text)
-    if not reply:
+    # Still nothing after a second look: a person checks it rather than us answering "none".
+    if _looks_empty(result) and not _COUNTING.search(message):
+        reply = _plain(NOTHING_FOUND_LINE)
+        _remember(source_id, session_id, message, reply)
+        return 200, {"answer": reply, "handoff": True}
+
+    # The keyword planner has no idea what the question asked for, only which table looks
+    # closest. A listing from it is noise, so it hands off; a count or a single row stands.
+    if plan.get("degraded") and len(result.get("rows") or []) > 1:
         reply = _plain(HANDOFF_LINE)
         _remember(source_id, session_id, message, reply)
         return 200, {"answer": reply, "handoff": True}
 
+    # Compose, then verify every number and name against the rows. One retry, then hand off.
+    text, status = answer.checked(message, result, provider)
+    reply = _plain(text) if text else ""
+    if not reply:
+        reply = _plain(HANDOFF_LINE)
+        _remember(source_id, session_id, message, reply)
+        print("chat %s/%s: handoff (%s)" % (source_id, session_id, status), flush=True)
+        return 200, {"answer": reply, "handoff": True}
+
     _remember(source_id, session_id, message, reply)
-    print("chat %s/%s: %dms %s" % (source_id, session_id, int((time.time() - started) * 1000),
-                                   (plan.get("sql") or "")[:80]), flush=True)
+    print("chat %s/%s: %dms %s [%s]" % (source_id, session_id, int((time.time() - started) * 1000),
+                                        (plan.get("sql") or "")[:80], status), flush=True)
     return 200, {"answer": reply, "handoff": False}

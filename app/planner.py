@@ -136,12 +136,20 @@ def heuristic_plan(question, schema):
             return {"sql": sql, "reasoning": "heuristic: %s over %s" % (aggregate, table.name),
                     "provider": "heuristic"}
 
-    sql = "SELECT * FROM %s" % _q(table.name)
+    # No model: answer from a narrow, readable selection instead of SELECT *, so the
+    # sentence can name what was found rather than dumping every column at the customer.
+    target = _pick_numeric(numeric, lowered) if numeric else None
+    chosen = [name for name in (label, target) if name]
+    columns_sql = ", ".join(_q(name) for name in chosen) if chosen else "*"
+    sql = "SELECT DISTINCT %s FROM %s LIMIT 10" % (columns_sql, _q(table.name))
     return {"sql": sql, "reasoning": "heuristic: listed %s" % table.name, "provider": "heuristic"}
 
 
 def _q(identifier):
     return '"%s"' % identifier.replace('"', '""')
+
+
+_ID_COLUMN = re.compile(r"(^id$|_id$|^uuid$|^sku$)", re.IGNORECASE)
 
 
 def _pick_table(lowered, schema):
@@ -172,11 +180,12 @@ def _pick_label(columns, numeric):
 
 
 def _pick_numeric(numeric, lowered):
-    for name in numeric:
+    usable = [name for name in numeric if not _ID_COLUMN.search(name)] or list(numeric)
+    for name in usable:
         if _words(name) in lowered:
             return name
     for candidate in ("price", "amount", "total", "cost", "quantity", "stock", "qty"):
-        for name in numeric:
+        for name in usable:
             if candidate in _words(name):
                 return name
-    return numeric[0]
+    return usable[0]

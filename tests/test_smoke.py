@@ -87,6 +87,56 @@ class AnswerTests(unittest.TestCase):
     def test_empty(self):
         self.assertIn("No matching records", answer.compose("x", {"columns": [], "rows": []}))
 
+    def test_multi_row_answer_is_one_sentence_not_a_row_dump(self):
+        result = {"columns": ["name", "city"], "row_count": 3,
+                  "rows": [["Grihasta Koramangala", "Bengaluru"],
+                           ["Grihasta Saket", "New Delhi"],
+                           ["Grihasta Bandra", "Mumbai"]]}
+        text = answer.compose("which stores do you have", result)
+        self.assertNotIn("results:", text)
+        self.assertNotIn("\n", text)
+        self.assertIn("Grihasta Koramangala", text)
+        self.assertTrue(answer.is_grounded(text, result))
+
+    def test_single_row_does_not_list_column_names(self):
+        result = {"columns": ["product_name", "size", "colour", "sale_price"],
+                  "rows": [["Halden Sofa", "2 seater", "Ash grey", 28719]]}
+        text = answer.compose("cheapest sofa", result)
+        self.assertNotIn("sale_price", text)
+        self.assertIn("28,719", text)
+        self.assertTrue(answer.is_grounded(text, result))
+
+    def test_invented_number_is_caught(self):
+        result = {"columns": ["price"], "rows": [[71459]], "row_count": 1}
+        self.assertFalse(answer.is_grounded("The price is 71,500.", result))
+        self.assertTrue(answer.is_grounded("The price is 71,459.", result))
+
+    def test_invented_name_is_caught(self):
+        result = {"columns": ["name", "city"],
+                  "rows": [["Grihasta Koramangala", "Bengaluru"]], "row_count": 1}
+        self.assertFalse(answer.is_grounded(
+            "Grihasta Koramangala is in Bengaluru and Hyderabad.", result))
+
+    def test_checked_retries_then_falls_back_to_the_rows(self):
+        result = {"columns": ["price"], "rows": [[71459]], "row_count": 1}
+        config.PHRASE_WITH_MODEL = True
+        try:
+            text, status = answer.checked("what is the price", result, _LyingProvider())
+        finally:
+            config.PHRASE_WITH_MODEL = False
+        self.assertEqual(status, "deterministic")
+        self.assertIn("71,459", text)
+
+    def test_checked_accepts_a_grounded_model_sentence(self):
+        result = {"columns": ["price"], "rows": [[71459]], "row_count": 1}
+        config.PHRASE_WITH_MODEL = True
+        try:
+            text, status = answer.checked("what is the price", result, _HonestProvider())
+        finally:
+            config.PHRASE_WITH_MODEL = False
+        self.assertEqual(status, "ok")
+        self.assertIn("71,459", text)
+
 
 class HandlerTests(unittest.TestCase):
     def test_answers_without_a_model(self):
@@ -159,6 +209,21 @@ class ChainTests(unittest.TestCase):
         finally:
             del os.environ["LLM_META_API_KEY"]
             del os.environ["LLM_META_MODEL"]
+
+
+class _LyingProvider(providers.Provider):
+    """Confidently states a number the rows do not contain."""
+    name = "groq"
+
+    def complete(self, system, user, temperature=0.0, max_tokens=None):
+        return "The price is 71,500."
+
+
+class _HonestProvider(providers.Provider):
+    name = "groq"
+
+    def complete(self, system, user, temperature=0.0, max_tokens=None):
+        return "The price is 71,459."
 
 
 class _DailyQuotaProvider(providers.Provider):
