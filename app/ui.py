@@ -6,20 +6,11 @@ what someone tries here is exactly what gets scored.
 """
 
 LOGO = """<svg class="logo" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="Ekam">
-  <defs>
-    <linearGradient id="clay" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#e7926c"/>
-      <stop offset="0.55" stop-color="#d07450"/>
-      <stop offset="1" stop-color="#b1502d"/>
-    </linearGradient>
-  </defs>
-  <rect x="1.5" y="1.5" width="45" height="45" rx="16" fill="url(#clay)"/>
-  <rect x="5.5" y="5.5" width="37" height="37" rx="12.5" fill="#ffffff" opacity="0.13"/>
-  <path d="M15 19.5c0-2.5 2-4.5 4.5-4.5h9c2.5 0 4.5 2 4.5 4.5v6.5c0 2.5-2 4.5-4.5 4.5h-6.2l-4.1 3.3c-.6.5-1.4 0-1.4-.7v-2.9c-1.1-.6-1.8-1.8-1.8-3.2z"
-        fill="#fff8f2" opacity="0.96"/>
-  <circle cx="19.5" cy="22.8" r="1.7" fill="#c2694a"/>
-  <circle cx="24" cy="22.8" r="1.7" fill="#c2694a"/>
-  <circle cx="28.5" cy="22.8" r="1.7" fill="#c2694a"/>
+  <rect width="48" height="48" rx="15" fill="#c2694a"/>
+  <path d="M15 20.5A4.5 4.5 0 0 1 19.5 16h9A4.5 4.5 0 0 1 33 20.5v6a4.5 4.5 0 0 1-4.5 4.5h-6.7l-4.4 3.6c-.7.5-1.6 0-1.6-.8v-3.2A4.5 4.5 0 0 1 15 26.5z" fill="#fff8f2"/>
+  <circle cx="19.8" cy="23.5" r="1.9" fill="#c2694a"/>
+  <circle cx="24" cy="23.5" r="1.9" fill="#c2694a"/>
+  <circle cx="28.2" cy="23.5" r="1.9" fill="#c2694a"/>
 </svg>"""
 
 PAGE = """<!doctype html>
@@ -60,7 +51,7 @@ PAGE = """<!doctype html>
   .wrap { max-width: 620px; margin: 0 auto; }
   header { margin-bottom: 20px; }
   .mark { display: flex; align-items: center; gap: 13px; }
-  .logo { filter: drop-shadow(4px 6px 10px rgba(163, 110, 84, 0.34)); flex: 0 0 auto; }
+  .logo { flex: 0 0 auto; }
   h1 { font-size: 31px; line-height: 1; letter-spacing: -0.025em; margin: 0; font-weight: 800; }
   .tagline { color: var(--muted); font-size: 14px; margin: 3px 0 0; letter-spacing: 0.01em; }
   .sub { color: #6f5f54; font-size: 16px; margin: 16px 0 0; max-width: 34ch; }
